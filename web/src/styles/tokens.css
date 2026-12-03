@@ -1,0 +1,80 @@
+/* ============================================================================
+   THOR ARISE — SOPHISTICATED DARK DESIGN SYSTEM TOKENS
+   Deep Obsidian • Dark Graphite • Layered Charcoal • Champagne Gold
+   ============================================================================ */
+
+:root {
+  /* Core Dark Surfaces */
+  --bg-obsidian: #07080b;
+  --bg-primary: #090a0e;
+  --bg-secondary: #0d0f14;
+  --bg-charcoal: #13161f;
+  --bg-elevated: #181c26;
+  --bg-input: #0a0c10;
+
+  /* Restrained Borders & Hairlines */
+  --border-subtle: rgba(244, 241, 234, 0.08);
+  --border-metallic: rgba(212, 180, 106, 0.18);
+  --border-active: rgba(212, 180, 106, 0.42);
+
+  /* Primary & Secondary Accents */
+  --accent-gold: #d4b46a;
+  --accent-gold-hover: #dfc27e;
+  --accent-gold-soft: rgba(212, 180, 106, 0.12);
+  --accent-emerald: #22a06b;
+  --accent-violet: #7c5cdb;
+  --accent-amber: #d97706;
+  --accent-silver: #a5abb8;
+
+  /* Typography Hierarchy */
+  --text-primary: #f4f1ea;
+  --text-secondary: #a5abb8;
+  --text-muted: #6f7687;
+
+  /* Semantic Status */
+  --success: #22a06b;
+  --warning: #d97706;
+  --error: #dc5252;
+  --info: #7c5cdb;
+
+  /* Elevation & Geometry */
+  --shadow-card: 0 12px 32px -12px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  --shadow-elevated: 0 20px 48px -16px rgba(0, 0, 0, 0.85);
+  --radius-lg: 14px;
+  --radius-md: 10px;
+  --radius-sm: 6px;
+
+  /* Typography */
+  --font-title: 'Outfit', system-ui, -apple-system, sans-serif;
+  --font-body: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+  /* Focus Ring */
+  --focus-ring: 0 0 0 2px #07080b, 0 0 0 4px rgba(212, 180, 106, 0.7);
+  --ease-smooth: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+[data-theme='high_contrast'] {
+  --bg-obsidian: #000000;
+  --bg-primary: #000000;
+  --bg-secondary: #050505;
+  --bg-charcoal: #0c0c0c;
+  --bg-elevated: #141414;
+  --bg-input: #000000;
+
+  --border-subtle: rgba(255, 255, 255, 0.35);
+  --border-metallic: rgba(255, 215, 0, 0.65);
+  --border-active: #ffd700;
+
+  --accent-gold: #ffd700;
+  --accent-gold-hover: #ffe44d;
+  --text-primary: #ffffff;
+  --text-secondary: #e5e7eb;
+  --text-muted: #d1d5db;
+
+  --success: #34d399;
+  --warning: #fbbf24;
+  --error: #f87171;
+  --shadow-card: none;
+  --focus-ring: 0 0 0 3px #ffd700;
+}

@@ -1,6 +1,6 @@
 /**
- * Thor WMS — Formatter Utilities
- * Verified formatting rules for BIN, BB, and Empty Bin codes.
+ * THOR ARISE — Smart Code Formatter Utilities
+ * Formatting rules for alphanumeric codes, location strings, and SKUs.
  */
 
 export type WmsInputType = 'product' | 'bin' | 'bb' | 'empty_bin' | 'empty';

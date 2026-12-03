@@ -14,7 +14,7 @@ async function bootstrap() {
     
     app.listen(PORT, () => {
       console.log(`===============================================`);
-      console.log(` Thor WMS Backend API running on port ${PORT}`);
+      console.log(` THOR ARISE Backend API running on port ${PORT}`);
       console.log(` Mode: ${process.env.NODE_ENV || 'development'}`);
       console.log(` Time: ${new Date().toLocaleString()}`);
       console.log(`===============================================`);

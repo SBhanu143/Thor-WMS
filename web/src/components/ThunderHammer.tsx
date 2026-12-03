@@ -1,78 +1,233 @@
-import React from 'react';
+import React, { useState, useId } from 'react';
 import './ThunderHammer.css';
 
-export const ThunderHammer: React.FC<{ size?: number; className?: string }> = ({ size = 200, className = '' }) => {
+interface ThunderHammerProps {
+  size?: number;
+  className?: string;
+  interactive?: boolean;
+  onActivate?: () => void;
+}
+
+export const ThunderHammer: React.FC<ThunderHammerProps> = ({
+  size = 200,
+  className = '',
+  interactive = false,
+  onActivate,
+}) => {
+  const [surging, setSurging] = useState(false);
+  const uid = useId().replace(/:/g, '');
+
+  const handleClick = () => {
+    if (!interactive && !onActivate) return;
+    setSurging(true);
+    setTimeout(() => setSurging(false), 650);
+    onActivate?.();
+  };
+
   return (
-    <div className={`thunder-hammer-container ${className}`} style={{ width: size, height: size }}>
+    <div
+      className={`thunder-hammer-container ${interactive ? 'interactive' : ''} ${surging ? 'surging' : ''} ${className}`}
+      style={{ width: size, height: size }}
+      onClick={handleClick}
+      role="img"
+      aria-label="THOR ARISE Hammer Emblem"
+    >
       <svg
-        viewBox="0 0 100 100"
+        viewBox="0 0 120 120"
         xmlns="http://www.w3.org/2000/svg"
         className="thunder-hammer-svg"
         width="100%"
         height="100%"
       >
         <defs>
-          <linearGradient id="metal-grad" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#475569" />
-            <stop offset="50%" stopColor="#1e293b" />
-            <stop offset="100%" stopColor="#0f172a" />
-          </linearGradient>
-          
-          <linearGradient id="handle-grad" x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stopColor="#1e293b" />
-            <stop offset="50%" stopColor="#334155" />
-            <stop offset="100%" stopColor="#0f172a" />
+          <linearGradient id={`ti-head-${uid}`} x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#94a3b8" />
+            <stop offset="35%" stopColor="#2b3040" />
+            <stop offset="72%" stopColor="#161923" />
+            <stop offset="100%" stopColor="#090a0f" />
           </linearGradient>
 
-          <linearGradient id="energy-glow" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#06b6d4" />
-            <stop offset="50%" stopColor="#3b82f6" />
-            <stop offset="100%" stopColor="#6366f1" />
+          <linearGradient id={`ti-core-${uid}`} x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#0d0f17" />
+            <stop offset="100%" stopColor="#06070b" />
           </linearGradient>
 
-          <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
-            <feGaussianBlur stdDeviation="3" result="blur" />
-            <feComposite in="SourceGraphic" in2="blur" operator="over" />
+          <linearGradient id={`grip-grad-${uid}`} x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stopColor="#0e1017" />
+            <stop offset="50%" stopColor="#2d3142" />
+            <stop offset="100%" stopColor="#090a0f" />
+          </linearGradient>
+
+          <linearGradient id={`gold-plasma-${uid}`} x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#f3e5ab" />
+            <stop offset="50%" stopColor="#d4af37" />
+            <stop offset="100%" stopColor="#ea580c" />
+          </linearGradient>
+
+          <linearGradient id={`violet-plasma-${uid}`} x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#a855f7" />
+            <stop offset="55%" stopColor="#d4af37" />
+            <stop offset="100%" stopColor="#10b981" />
+          </linearGradient>
+
+          <filter id={`forge-glow-${uid}`} x="-35%" y="-35%" width="170%" height="170%">
+            <feGaussianBlur stdDeviation="2.2" result="blur" />
+            <feMerge>
+              <feMergeNode in="blur" />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
           </filter>
         </defs>
 
-        {/* Shadow */}
-        <ellipse cx="50" cy="90" rx="30" ry="5" fill="rgba(0,0,0,0.4)" filter="blur(4px)" className="hammer-shadow" />
+        <ellipse
+          cx="60"
+          cy="108"
+          rx="32"
+          ry="5"
+          fill="rgba(212, 175, 55, 0.22)"
+          className="hammer-shadow"
+        />
 
-        <g className="hammer-group">
-          {/* Handle */}
-          <rect x="44" y="45" width="12" height="40" rx="2" fill="url(#handle-grad)" stroke="#0f172a" strokeWidth="1" />
-          
-          {/* Handle Rings */}
-          <rect x="42" y="55" width="16" height="3" fill="#64748b" />
-          <rect x="42" y="65" width="16" height="3" fill="#64748b" />
-          <rect x="42" y="75" width="16" height="3" fill="#64748b" />
-          <rect x="42" y="85" width="16" height="3" fill="#64748b" />
+        <g transform="rotate(-28 60 60)">
+          {/* Outer Lightning Arcs */}
+          <path
+            d="M14 34 L6 26 L16 23 L11 15 M106 34 L114 26 L104 23 L109 15"
+            fill="none"
+            stroke={`url(#violet-plasma-${uid})`}
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            filter={`url(#forge-glow-${uid})`}
+            className="lightning-arc arc-1"
+          />
+          <path
+            d="M18 52 L11 59 L19 63 M102 52 L109 59 L101 63"
+            fill="none"
+            stroke="#d4af37"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            filter={`url(#forge-glow-${uid})`}
+            className="lightning-arc arc-2"
+          />
+          <path
+            d="M49 62 Q43 74 53 84 M71 62 Q77 74 67 84"
+            fill="none"
+            stroke="#8b5cf6"
+            strokeWidth="1.4"
+            strokeLinecap="round"
+            filter={`url(#forge-glow-${uid})`}
+            className="lightning-arc arc-3"
+          />
 
-          {/* Pommel */}
-          <path d="M40 85 L60 85 L62 90 L38 90 Z" fill="#0f172a" stroke="#334155" strokeWidth="1" />
-          <circle cx="50" cy="90" r="2" fill="#06b6d4" filter="url(#glow)" className="pommel-glow" />
+          {/* Handle Shaft */}
+          <rect
+            x="54"
+            y="53"
+            width="12"
+            height="43"
+            rx="3"
+            fill={`url(#grip-grad-${uid})`}
+            stroke="#64748b"
+            strokeWidth="1.2"
+          />
 
-          {/* Hammer Head Base */}
-          <path d="M25 15 L75 15 L85 30 L85 45 L15 45 L15 30 Z" fill="url(#metal-grad)" stroke="#64748b" strokeWidth="1" />
-          
-          {/* Inner Head Details */}
-          <path d="M30 20 L70 20 L78 30 L78 40 L22 40 L22 30 Z" fill="#1e293b" />
-          
-          {/* Energy Cracks */}
-          <path d="M30 20 L35 25 L40 22 L45 35 L42 40" fill="none" stroke="url(#energy-glow)" strokeWidth="1.5" filter="url(#glow)" className="energy-crack" />
-          <path d="M60 20 L58 28 L65 32 L62 40" fill="none" stroke="url(#energy-glow)" strokeWidth="1" filter="url(#glow)" className="energy-crack" />
-          
-          {/* Head Side Bevels */}
-          <path d="M15 30 L22 30 L22 40 L15 45 Z" fill="#334155" />
-          <path d="M85 30 L78 30 L78 40 L85 45 Z" fill="#0f172a" />
-          
-          {/* Top Plate */}
-          <rect x="35" y="13" width="30" height="4" rx="1" fill="#cbd5e1" stroke="#475569" strokeWidth="0.5" />
-          
-          {/* Lightning arcs around hammer */}
-          <path d="M10 20 Q5 35 20 45" fill="none" stroke="#06b6d4" strokeWidth="1" filter="url(#glow)" className="lightning-arc arc-1" />
-          <path d="M90 20 Q95 35 80 45" fill="none" stroke="#6366f1" strokeWidth="1.5" filter="url(#glow)" className="lightning-arc arc-2" />
+          {/* Neck Collar */}
+          <polygon
+            points="48,51 72,51 67,58 53,58"
+            fill="#1c202d"
+            stroke="#d4af37"
+            strokeWidth="1.1"
+          />
+
+          {/* Cross-Wrapped Grip Energy Veins */}
+          <path
+            d="M55 62 L65 68 M65 62 L55 68 M55 73 L65 79 M65 73 L55 79 M55 84 L65 90 M65 84 L55 90"
+            stroke={`url(#gold-plasma-${uid})`}
+            strokeWidth="1.3"
+            strokeLinecap="round"
+            filter={`url(#forge-glow-${uid})`}
+            className="energy-crack"
+          />
+
+          {/* Metallic Handle Rings */}
+          <rect x="52.5" y="69" width="15" height="2.6" rx="1" fill="#d4af37" />
+          <rect x="52.5" y="92" width="15" height="3" rx="1" fill="#cbd5e1" />
+
+          {/* Pommel Guard & Royal Crystal */}
+          <polygon
+            points="50,95 70,95 65,105 55,105"
+            fill="#10121a"
+            stroke="#d4af37"
+            strokeWidth="1.1"
+          />
+          <polygon
+            points="60,97 64,101 60,105 56,101"
+            fill="#a855f7"
+            filter={`url(#forge-glow-${uid})`}
+            className="pommel-glow"
+          />
+
+          {/* Top Titanium Crown */}
+          <polygon
+            points="44,16 76,16 80,21 40,21"
+            fill="#cbd5e1"
+            stroke="#475569"
+            strokeWidth="0.9"
+          />
+
+          {/* Strike Caps */}
+          <polygon
+            points="16,26 24,22 24,52 16,48"
+            fill="#272b3a"
+            stroke="#d4af37"
+            strokeWidth="1.1"
+          />
+          <polygon
+            points="104,26 96,22 96,52 104,48"
+            fill="#161923"
+            stroke="#d4af37"
+            strokeWidth="1.1"
+          />
+
+          {/* Main Chamfered Hammer Head */}
+          <polygon
+            points="24,20 96,20 100,25 100,49 96,53 24,53 20,49 20,25"
+            fill={`url(#ti-head-${uid})`}
+            stroke="#cbd5e1"
+            strokeWidth="1.3"
+          />
+
+          {/* Recessed Obsidian Core Panel */}
+          <polygon
+            points="29,24 91,24 94,28 94,45 91,49 29,49 26,45 26,28"
+            fill={`url(#ti-core-${uid})`}
+            stroke="#d4af37"
+            strokeWidth="0.95"
+            strokeOpacity="0.9"
+          />
+
+          {/* Etched Molten Gold Runes */}
+          <g
+            stroke={`url(#gold-plasma-${uid})`}
+            strokeWidth="2.1"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            fill="none"
+            filter={`url(#forge-glow-${uid})`}
+          >
+            <path d="M38 30 L44 34 L38 38 L44 43" />
+            <path d="M60 28 V45 M54 34 L60 28 L66 34" />
+            <path d="M76 30 L82 43 M82 30 L76 43" />
+          </g>
+
+          <path
+            d="M19 31 V43 M101 31 V43"
+            stroke="#10b981"
+            strokeWidth="1.2"
+            strokeLinecap="round"
+            opacity="0.9"
+          />
         </g>
       </svg>
     </div>

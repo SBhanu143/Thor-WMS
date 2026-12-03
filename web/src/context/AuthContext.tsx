@@ -37,7 +37,7 @@ const API_BASE = 'https://thor-wms-backend.onrender.com/api';
 const DEFAULT_USER: Employee = {
   id: 'default-admin',
   username: 'admin',
-  full_name: 'Thor Administrator',
+  full_name: 'Thor Arise Administrator',
   role: 'Admin',
   biometric_enabled: false
 };

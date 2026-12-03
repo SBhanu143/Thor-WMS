@@ -1,5 +1,5 @@
 /**
- * Standardized Bin Location and Empty Bin Formatter for Thor WMS.
+ * Standardized Bin Location and Empty Bin Formatter for THOR ARISE.
  */
 
 export type WmsInputType = 'product' | 'bin' | 'empty_bin' | 'empty';

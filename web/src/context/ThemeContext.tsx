@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 
-export type ThemeMode = 'dark' | 'light' | 'high_contrast';
+export type ThemeMode = 'dark' | 'high_contrast';
 
 interface ThemeContextType {
   theme: ThemeMode;
@@ -11,8 +11,8 @@ const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [theme, setThemeState] = useState<ThemeMode>(() => {
-    const saved = localStorage.getItem('thor_wms_theme') as ThemeMode;
-    return saved || 'dark';
+    const saved = localStorage.getItem('thor_wms_theme');
+    return saved === 'high_contrast' ? 'high_contrast' : 'dark';
   });
 
   useEffect(() => {

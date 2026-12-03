@@ -1,292 +1,469 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
+import {
+  QrCode,
+  Barcode,
+  CheckCircle2,
+  Clock,
+  ArrowRight,
+  Download,
+  Puzzle,
+  Eye,
+  Volume2,
+  VolumeX,
+  RotateCcw,
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLocalization } from '../context/LocalizationContext';
-import extVersionData from '../extension-version.json';
-import { 
-  Package, 
-  MapPin, 
-  CheckCircle, 
-  AlertTriangle, 
-  Activity, 
-  Clock,
-  Download,
-  ExternalLink,
-  ChevronDown,
-  ChevronUp
-} from 'lucide-react';
+import { useHammerPet } from '../context/HammerPetContext';
+import { Hammer3DScene } from '../components/Hammer3DScene';
+import { EmptyState } from '../components/EmptyState';
+import { getTelemetry, resetTelemetry, type AriseTelemetry } from '../utils/telemetry';
+import type { PageId } from '../App';
 
-const ExtensionPromoCard: React.FC = () => {
-  const [showInstall, setShowInstall] = useState(false);
-  const webStoreUrl = import.meta.env.VITE_CHROME_WEB_STORE_URL;
-  const version = extVersionData.version || "1.0.0";
-  const zipPath = `/downloads/Thor-WMS-Extension-v${version}.zip`;
+interface DashboardProps {
+  onNavigate?: (page: PageId) => void;
+}
 
-  return (
-    <div className="glass-card" style={{ 
-      background: 'linear-gradient(145deg, #0d1520, #060b13)',
-      border: '1px solid var(--accent-primary)',
-      boxShadow: '0 8px 32px rgba(59, 130, 246, 0.15)',
-      position: 'relative',
-      overflow: 'hidden'
-    }}>
-      <div style={{
-        position: 'absolute',
-        top: '-50%',
-        right: '-10%',
-        width: '300px',
-        height: '300px',
-        background: 'radial-gradient(circle, rgba(34, 211, 238, 0.15) 0%, transparent 70%)',
-        pointerEvents: 'none'
-      }}></div>
-      
-      <div className="flex-between" style={{ alignItems: 'flex-start', marginBottom: '20px', position: 'relative', zIndex: 1 }}>
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
-            <span style={{ fontSize: '20px' }}>⚡</span>
-            <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 800, letterSpacing: '0.05em', color: '#e2e8f0' }}>THOR WMS</h3>
-            <span className="badge badge-info" style={{ fontSize: '10px' }}>EXTENSION v{version}</span>
-          </div>
-          <p style={{ color: 'var(--accent-secondary)', fontSize: '11px', fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', marginBottom: '12px' }}>
-            Warehouse Command Center
-          </p>
-          <p style={{ color: 'var(--text-secondary)', fontSize: '13px', maxWidth: '400px', lineHeight: 1.5 }}>
-            Your warehouse tools, always beside your dashboard. Generate QR codes, format bin locations, and use your device camera as a real scanner without switching tabs.
-          </p>
-        </div>
-        
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', fontSize: '11px', color: 'var(--text-muted)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}><CheckCircle size={12} color="var(--success)" /> Smart QR</div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}><CheckCircle size={12} color="var(--success)" /> Barcode</div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}><CheckCircle size={12} color="var(--success)" /> Scanner</div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}><CheckCircle size={12} color="var(--success)" /> Bin Formatter</div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}><CheckCircle size={12} color="var(--success)" /> BB Formatter</div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}><CheckCircle size={12} color="var(--success)" /> Empty Bin</div>
-        </div>
-      </div>
-
-      <div style={{ display: 'flex', gap: '12px', alignItems: 'center', position: 'relative', zIndex: 1 }}>
-        {webStoreUrl ? (
-          <a href={webStoreUrl} target="_blank" rel="noopener noreferrer" className="btn btn-primary btn-lg" style={{ display: 'inline-flex' }}>
-            <ExternalLink size={16} /> ADD TO CHROME
-          </a>
-        ) : (
-          <a href={zipPath} download className="btn btn-primary btn-lg" style={{ display: 'inline-flex' }}>
-            <Download size={16} /> DOWNLOAD FOR TESTING
-          </a>
-        )}
-        
-        <button className="btn btn-ghost" onClick={() => setShowInstall(!showInstall)} style={{ fontSize: '12px' }}>
-          {showInstall ? <ChevronUp size={16} /> : <ChevronDown size={16} />} How to install
-        </button>
-      </div>
-
-      {showInstall && (
-        <div style={{ marginTop: '20px', padding: '16px', background: 'rgba(255,255,255,0.03)', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-glass)', position: 'relative', zIndex: 1 }}>
-          <h4 style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '12px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Installation Guide</h4>
-          
-          {webStoreUrl ? (
-            <ol style={{ margin: 0, paddingLeft: '20px', color: 'var(--text-secondary)', fontSize: '12px', lineHeight: 1.8 }}>
-              <li>Click <strong>ADD TO CHROME</strong> to open the Chrome Web Store.</li>
-              <li>Click <strong>Add to Chrome</strong> on the store page.</li>
-              <li>Click the Extensions puzzle icon in Chrome and <strong>Pin</strong> Thor WMS.</li>
-            </ol>
-          ) : (
-            <ol style={{ margin: 0, paddingLeft: '20px', color: 'var(--text-secondary)', fontSize: '12px', lineHeight: 1.8 }}>
-              <li><strong>Download</strong> the ZIP file and <strong>Extract</strong> it to a folder.</li>
-              <li>Open Chrome and navigate to <code style={{ background: 'rgba(0,0,0,0.5)', padding: '2px 6px', borderRadius: '4px' }}>chrome://extensions</code>.</li>
-              <li>Enable <strong>Developer mode</strong> (toggle in top right).</li>
-              <li>Click <strong>Load unpacked</strong> and select the extracted extension folder.</li>
-              <li>Click the Extensions puzzle icon in Chrome and <strong>Pin</strong> Thor WMS.</li>
-            </ol>
-          )}
-        </div>
-      )}
-    </div>
-  );
-};
-
-export const Dashboard: React.FC = () => {
+export default function Dashboard({ onNavigate }: DashboardProps) {
   const { apiCall } = useAuth();
   const { t } = useLocalization();
+  const { petVisible, setPetVisible, soundEnabled, setSoundEnabled, triggerPetReaction } = useHammerPet();
 
-  const [products, setProducts] = useState<any[]>([]);
-  const [scans, setScans] = useState<any[]>([]);
-  const [audits, setAudits] = useState<any[]>([]);
+  const [telemetry, setTelemetry] = useState<AriseTelemetry>(() => getTelemetry());
+  const [extensionVersion, setExtensionVersion] = useState<string>('1.3.0');
+  const [recentBackendScans, setRecentBackendScans] = useState<
+    Array<{ id: string; sku: string; scanned_at: string; is_valid: boolean }>
+  >([]);
 
-  const loadData = async () => {
-    try {
-      const p = await apiCall('/products');
-      const s = await apiCall('/scan/history');
-      const a = await apiCall('/audits');
-
-      setProducts(p);
-      setScans(s);
-      setAudits(a);
-    } catch (e) {
-      console.error('Failed to load dashboard data:', e);
-    }
-  };
-
-  useEffect(() => {
-    loadData();
-    const interval = setInterval(loadData, 10000); // refresh every 10s
-    return () => clearInterval(interval);
+  const syncTelemetry = useCallback(() => {
+    setTelemetry(getTelemetry());
   }, []);
 
-  // KPIs calculations
-  const totalSku = products.length;
-  const totalStock = products.reduce((acc, curr) => acc + (curr.quantity || 0), 0);
-  const lowStockCount = products.filter(p => (p.quantity || 0) <= (p.min_stock_level || 10)).length;
-  const pendingAudits = audits.filter(a => a.status !== 'Completed').length;
+  useEffect(() => {
+    syncTelemetry();
+    const onTelemetryUpdate = () => syncTelemetry();
+    window.addEventListener('thor-arise-telemetry', onTelemetryUpdate);
+    window.addEventListener('focus', syncTelemetry);
 
-  const matchScans = scans.filter(s => s.scan_status === 'Match').length;
-  const accuracy = scans.length > 0 ? Math.round((matchScans / scans.length) * 100) : 100;
+    apiCall('/scan/history?limit=6')
+      .then((res) => {
+        if (Array.isArray(res?.history)) {
+          setRecentBackendScans(res.history);
+        }
+      })
+      .catch(() => {
+        // Optional backend sync; frontend telemetry continues independently
+      });
+
+    fetch('/downloads/extension-manifest.json')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((meta) => {
+        if (meta?.version) setExtensionVersion(meta.version);
+      })
+      .catch(() => {
+        // Keep default package version
+      });
+
+    return () => {
+      window.removeEventListener('thor-arise-telemetry', onTelemetryUpdate);
+      window.removeEventListener('focus', syncTelemetry);
+    };
+  }, [apiCall, syncTelemetry]);
+
+  const handleOpenPage = (page: PageId) => {
+    triggerPetReaction('surge');
+    onNavigate?.(page);
+  };
+
+  const handleResetStats = () => {
+    resetTelemetry();
+    setTelemetry(getTelemetry());
+  };
+
+  const avgLatencyMs =
+    telemetry.qrGenerated > 0
+      ? Number((telemetry.qrTotalLatencyMs / telemetry.qrGenerated).toFixed(2))
+      : 0;
+
+  const maxActivityCount = Math.max(
+    telemetry.qrGenerated,
+    telemetry.barcodeLabelsGenerated,
+    telemetry.qrVerified,
+    1
+  );
+
+  const hasTelemetryActivity =
+    telemetry.qrGenerated > 0 ||
+    telemetry.barcodeLabelsGenerated > 0 ||
+    telemetry.qrVerified > 0;
 
   return (
-    <div>
-      <div className="flex-between" style={{ marginBottom: '32px' }}>
-        <div>
-          <h2>{t('systemOverview')}</h2>
-          <p style={{ color: 'var(--text-secondary)' }}>Real-time warehouse operational performance indicators.</p>
-        </div>
-        <div style={{ display: 'flex', gap: '12px' }}>
-          <button className="btn btn-outline" onClick={loadData}>Refresh</button>
-        </div>
-      </div>
-
-      {/* KPI Cards Grid */}
-      <div className="kpi-grid">
-        <div className="glass-card kpi-card">
-          <div>
-            <span className="form-label" style={{ margin: 0 }}>{t('kpiTotalProducts')}</span>
-            <div className="kpi-val">{totalSku}</div>
-            <span style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>Registered catalog SKUs</span>
-          </div>
-          <div className="kpi-icon-wrapper" style={{ color: 'var(--accent-primary)' }}>
-            <Package size={24} />
-          </div>
-        </div>
-
-        <div className="glass-card kpi-card">
-          <div>
-            <span className="form-label" style={{ margin: 0 }}>{t('kpiTotalStock')}</span>
-            <div className="kpi-val">{totalStock}</div>
-            <span style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>Total items on floor</span>
-          </div>
-          <div className="kpi-icon-wrapper" style={{ color: 'var(--accent-secondary)' }}>
-            <MapPin size={24} />
-          </div>
-        </div>
-
-        <div className="glass-card kpi-card">
-          <div>
-            <span className="form-label" style={{ margin: 0 }}>{t('kpiScanAccuracy')}</span>
-            <div className="kpi-val">{accuracy}%</div>
-            <span style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>Correct barcode matching rate</span>
-          </div>
-          <div className="kpi-icon-wrapper" style={{ color: 'var(--success)' }}>
-            <CheckCircle size={24} />
-          </div>
-        </div>
-
-        <div className="glass-card kpi-card">
-          <div>
-            <span className="form-label" style={{ margin: 0 }}>{t('kpiPendingCounts')}</span>
-            <div className="kpi-val">{pendingAudits}</div>
-            <span style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>Uncompleted cycle schedules</span>
-          </div>
-          <div className="kpi-icon-wrapper" style={{ color: 'var(--warning)' }}>
-            <Clock size={24} />
-          </div>
-        </div>
-      </div>
-
-      <div className="dashboard-cards">
-        
-        {/* Extension Promotional Card */}
-        <ExtensionPromoCard />
-
-        {/* Recent scans */}
-        <div className="glass-card">
-          <div className="flex-between" style={{ marginBottom: '20px' }}>
-            <h3 style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <Activity size={18} color="var(--accent-primary)" />
-              {t('recentScans')}
-            </h3>
-            <span className="badge badge-info">{scans.length} Scanned</span>
-          </div>
-          <div className="table-container">
-            <table className="wms-table">
-              <thead>
-                <tr>
-                  <th>Time</th>
-                  <th>Barcode</th>
-                  <th>Status</th>
-                  <th>Device</th>
-                </tr>
-              </thead>
-              <tbody>
-                {scans.slice(0, 5).map((scan) => (
-                  <tr key={scan.id}>
-                    <td>{new Date(scan.created_at).toLocaleTimeString()}</td>
-                    <td><code style={{ background: 'rgba(255,255,255,0.05)', padding: '2px 6px', borderRadius: '4px' }}>{scan.scanned_barcode}</code></td>
-                    <td>
-                      <span className={`badge ${scan.scan_status === 'Match' ? 'badge-success' : 'badge-error'}`}>
-                        {scan.scan_status}
-                      </span>
-                    </td>
-                    <td>{scan.device_info}</td>
-                  </tr>
-                ))}
-                {scans.length === 0 && (
-                  <tr>
-                    <td colSpan={4} style={{ textAlign: 'center', color: 'var(--text-muted)' }}>No scanner activity registered yet.</td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        {/* Low Stock Alerts */}
-        <div className="glass-card">
-          <h3 style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '20px' }}>
-            <AlertTriangle size={18} color="var(--error)" />
-            {t('stockAlert')}
-          </h3>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            {products
-              .filter(p => (p.quantity || 0) <= (p.min_stock_level || 10))
-              .slice(0, 4)
-              .map(p => (
-                <div key={p.id} style={{ 
-                  padding: '12px', 
-                  background: 'rgba(239, 68, 68, 0.05)', 
-                  border: '1px solid rgba(239, 68, 68, 0.1)', 
-                  borderRadius: 'var(--radius-md)',
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center'
-                }}>
-                  <div>
-                    <p style={{ fontSize: '13px', fontWeight: 600 }}>{p.name}</p>
-                    <p style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>SKU: {p.sku}</p>
-                  </div>
-                  <div style={{ textAlign: 'right' }}>
-                    <p style={{ fontSize: '15px', fontWeight: 700, color: 'var(--error)' }}>{p.quantity}</p>
-                    <p style={{ fontSize: '10px', color: 'var(--text-muted)' }}>Min: {p.min_stock_level}</p>
-                  </div>
-                </div>
-              ))}
-            {products.filter(p => (p.quantity || 0) <= (p.min_stock_level || 10)).length === 0 && (
-              <p style={{ color: 'var(--text-muted)', fontSize: '13px', textAlign: 'center', padding: '10px' }}>
-                All inventory quantities are above minimum stock levels.
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+      {/* Hero with Interactive 3D Hammer Pet */}
+      <section className="arise-hero">
+        <div
+          className="arise-hero-grid"
+          style={petVisible ? undefined : { gridTemplateColumns: '1fr' }}
+        >
+          <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: '16px' }}>
+            <div>
+              <h2
+                style={{
+                  fontSize: 'clamp(1.6rem, 2.6vw, 2.25rem)',
+                  fontWeight: 800,
+                  letterSpacing: '-0.02em',
+                  color: 'var(--text-primary)',
+                  lineHeight: 1.15,
+                }}
+              >
+                THOR ARISE
+              </h2>
+              <p
+                style={{
+                  marginTop: '10px',
+                  fontSize: '14px',
+                  color: 'var(--text-secondary)',
+                  maxWidth: '520px',
+                  lineHeight: 1.6,
+                }}
+              >
+                Precision Smart QR Studio and A4 Batch Barcode Generation with real-time verification
+                and offline-ready exports.
               </p>
+            </div>
+
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', marginTop: '4px' }}>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => handleOpenPage('qr')}
+              >
+                <QrCode size={16} />
+                Open {t.common.qrGenerator}
+                <ArrowRight size={14} />
+              </button>
+
+              <button
+                type="button"
+                className="btn btn-outline"
+                onClick={() => handleOpenPage('barcode-sheet')}
+              >
+                <Barcode size={16} />
+                Open {t.common.barcodeSheet}
+              </button>
+            </div>
+
+            {/* Discreet Pet Audio & Visibility Controls */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => setSoundEnabled(!soundEnabled)}
+              >
+                {soundEnabled ? <Volume2 size={14} color="var(--accent-gold)" /> : <VolumeX size={14} />}
+                <span>Hammer Audio: {soundEnabled ? 'On' : 'Muted'}</span>
+              </button>
+
+              {!petVisible && (
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => {
+                    setPetVisible(true);
+                    triggerPetReaction('awaken');
+                  }}
+                >
+                  <Eye size={14} color="var(--accent-gold)" />
+                  <span>Show 3D Hammer</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          {petVisible && (
+            <div style={{ minHeight: '280px' }}>
+              <Hammer3DScene height={290} allowMinimize />
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* Honest Session Metrics (from actual telemetry) */}
+      <section className="kpi-grid" aria-label="Workspace telemetry">
+        <div className="kpi-card">
+          <div className="flex-between">
+            <span style={{ fontSize: '12px', color: 'var(--text-secondary)', fontWeight: 600 }}>
+              {t.dashboard.totalQrGenerated}
+            </span>
+            <div className="kpi-icon-wrapper">
+              <QrCode size={16} color="var(--accent-gold)" />
+            </div>
+          </div>
+          <div className="kpi-val">
+            {telemetry.qrGenerated > 0 ? telemetry.qrGenerated : '—'}
+          </div>
+          <div style={{ fontSize: '11.5px', color: 'var(--text-muted)' }}>Recorded in local session history</div>
+        </div>
+
+        <div className="kpi-card">
+          <div className="flex-between">
+            <span style={{ fontSize: '12px', color: 'var(--text-secondary)', fontWeight: 600 }}>
+              {t.dashboard.barcodesGenerated}
+            </span>
+            <div className="kpi-icon-wrapper">
+              <Barcode size={16} color="var(--accent-amber)" />
+            </div>
+          </div>
+          <div className="kpi-val">
+            {telemetry.barcodeLabelsGenerated > 0 ? telemetry.barcodeLabelsGenerated : '—'}
+          </div>
+          <div style={{ fontSize: '11.5px', color: 'var(--text-muted)' }}>Batch labels generated</div>
+        </div>
+
+        <div className="kpi-card">
+          <div className="flex-between">
+            <span style={{ fontSize: '12px', color: 'var(--text-secondary)', fontWeight: 600 }}>
+              {t.dashboard.verifiedChecks}
+            </span>
+            <div className="kpi-icon-wrapper">
+              <CheckCircle2 size={16} color="var(--accent-emerald)" />
+            </div>
+          </div>
+          <div className="kpi-val">
+            {telemetry.qrVerified > 0 ? telemetry.qrVerified : '—'}
+          </div>
+          <div style={{ fontSize: '11.5px', color: 'var(--text-muted)' }}>Decode passes verified</div>
+        </div>
+
+        <div className="kpi-card">
+          <div className="flex-between">
+            <span style={{ fontSize: '12px', color: 'var(--text-secondary)', fontWeight: 600 }}>
+              {t.dashboard.avgLatency}
+            </span>
+            <div className="kpi-icon-wrapper">
+              <Clock size={16} color="var(--accent-violet)" />
+            </div>
+          </div>
+          <div className="kpi-val">
+            {avgLatencyMs > 0 ? `${avgLatencyMs} ms` : '—'}
+          </div>
+          <div style={{ fontSize: '11.5px', color: 'var(--text-muted)' }}>Measured QR encode & verify</div>
+        </div>
+      </section>
+
+      {/* Activity Breakdown & Recent Events */}
+      <section className="grid-2">
+        <div className="glass-card">
+          <div className="flex-between" style={{ marginBottom: '18px' }}>
+            <div>
+              <h3 style={{ fontSize: '15px', fontWeight: 700, color: 'var(--text-primary)' }}>
+                {t.dashboard.activityTitle}
+              </h3>
+              <p style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>
+                Cumulative operations performed across Smart QR Studio and Barcode Generator
+              </p>
+            </div>
+            {hasTelemetryActivity && (
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={handleResetStats}
+                title="Clear local activity telemetry"
+              >
+                <RotateCcw size={13} />
+                Reset
+              </button>
             )}
           </div>
+
+          {hasTelemetryActivity ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', paddingTop: '6px' }}>
+              {[
+                {
+                  label: 'QR Codes Encoded',
+                  value: telemetry.qrGenerated,
+                  color: 'var(--accent-violet)',
+                },
+                {
+                  label: 'Barcode Labels Built',
+                  value: telemetry.barcodeLabelsGenerated,
+                  color: 'var(--accent-gold)',
+                },
+                {
+                  label: 'Decode Checks Passed',
+                  value: telemetry.qrVerified,
+                  color: 'var(--accent-emerald)',
+                },
+              ].map((row) => {
+                const widthPct = Math.max(4, Math.round((row.value / maxActivityCount) * 100));
+                return (
+                  <div key={row.label}>
+                    <div className="flex-between" style={{ fontSize: '13px', marginBottom: '6px' }}>
+                      <span style={{ color: 'var(--text-secondary)' }}>{row.label}</span>
+                      <span style={{ fontWeight: 700, color: 'var(--text-primary)', fontFamily: 'var(--font-mono)' }}>
+                        {row.value}
+                      </span>
+                    </div>
+                    <div
+                      style={{
+                        height: '8px',
+                        width: '100%',
+                        background: 'var(--bg-obsidian)',
+                        borderRadius: '999px',
+                        overflow: 'hidden',
+                        border: '1px solid var(--border-subtle)',
+                      }}
+                    >
+                      <div
+                        style={{
+                          height: '100%',
+                          width: `${widthPct}%`,
+                          background: row.color,
+                          borderRadius: '999px',
+                          transition: 'width 0.35s ease',
+                        }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <EmptyState
+              title="No generation activity recorded yet"
+              description="Create a QR code or generate a barcode sheet to see measured verification timing and throughput here."
+              actionLabel="Launch Smart QR Studio"
+              onAction={() => handleOpenPage('qr')}
+            />
+          )}
         </div>
 
-      </div>
+        {/* Recent Events */}
+        <div className="glass-card">
+          <div style={{ marginBottom: '16px' }}>
+            <h3 style={{ fontSize: '15px', fontWeight: 700, color: 'var(--text-primary)' }}>
+              Recent Operations
+            </h3>
+            <p style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>
+              Latest verified QR payloads and barcode sheet batches
+            </p>
+          </div>
+
+          {telemetry.recentEvents.length > 0 || recentBackendScans.length > 0 ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              {telemetry.recentEvents.slice(0, 6).map((evt) => (
+                <div
+                  key={evt.id}
+                  className="flex-between"
+                  style={{
+                    padding: '10px 12px',
+                    background: 'var(--bg-obsidian)',
+                    border: '1px solid var(--border-subtle)',
+                    borderRadius: 'var(--radius-sm)',
+                    gap: '10px',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+                    {evt.tool === 'qr' ? (
+                      <QrCode size={15} color="var(--accent-violet)" />
+                    ) : (
+                      <Barcode size={15} color="var(--accent-gold)" />
+                    )}
+                    <div style={{ minWidth: 0 }}>
+                      <div
+                        style={{
+                          fontSize: '13px',
+                          color: 'var(--text-primary)',
+                          fontWeight: 500,
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {evt.label}
+                      </div>
+                      <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                        {new Date(evt.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      </div>
+                    </div>
+                  </div>
+                  <span className={`badge ${evt.verified ? 'badge-success' : 'badge-warning'}`}>
+                    {evt.verified ? 'Verified' : 'Generated'}
+                  </span>
+                </div>
+              ))}
+              {telemetry.recentEvents.length === 0 &&
+                recentBackendScans.map((scan) => (
+                  <div
+                    key={scan.id}
+                    className="flex-between"
+                    style={{
+                      padding: '10px 12px',
+                      background: 'var(--bg-obsidian)',
+                      border: '1px solid var(--border-subtle)',
+                      borderRadius: 'var(--radius-sm)',
+                    }}
+                  >
+                    <span style={{ fontSize: '13px', fontFamily: 'var(--font-mono)', color: 'var(--text-primary)' }}>
+                      {scan.sku}
+                    </span>
+                    <span className={`badge ${scan.is_valid ? 'badge-success' : 'badge-error'}`}>
+                      {scan.is_valid ? 'Valid' : 'Invalid'}
+                    </span>
+                  </div>
+                ))}
+            </div>
+          ) : (
+            <EmptyState
+              title="Ready when you are"
+              description="Your recent QR decodes and barcode sheet runs appear here automatically."
+              actionLabel="Open Barcode Generator"
+              onAction={() => handleOpenPage('barcode-sheet')}
+            />
+          )}
+        </div>
+      </section>
+
+      {/* Browser Extension Integration Card */}
+      <section className="glass-card">
+        <div className="flex-between" style={{ flexWrap: 'wrap', gap: '16px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+            <div
+              style={{
+                width: '42px',
+                height: '42px',
+                borderRadius: 'var(--radius-md)',
+                background: 'var(--bg-obsidian)',
+                border: '1px solid var(--border-metallic)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Puzzle size={20} color="var(--accent-gold)" />
+            </div>
+            <div>
+              <h3 style={{ fontSize: '15px', fontWeight: 700, color: 'var(--text-primary)' }}>
+                THOR ARISE Chrome Side-Panel Extension (v{extensionVersion})
+              </h3>
+              <p style={{ fontSize: '12.5px', color: 'var(--text-secondary)', marginTop: '3px' }}>
+                Right-click any webpage text, URL, or SKU to generate QR codes, scan images, or print barcodes
+                directly in Chrome with the interactive 3D Hammer pet.
+              </p>
+            </div>
+          </div>
+
+          <a
+            href={`/downloads/Thor-Arise-Extension-v${extensionVersion}.zip`}
+            download
+            className="btn btn-outline"
+            style={{ textDecoration: 'none' }}
+          >
+            <Download size={15} />
+            Download Extension Package
+          </a>
+        </div>
+      </section>
     </div>
   );
-};
+}

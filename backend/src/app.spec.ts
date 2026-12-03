@@ -2,7 +2,7 @@ import request from 'supertest';
 import app from './app';
 import { getDatabase, initDatabase } from './config/db';
 
-describe('Thor WMS Backend API Endpoints', () => {
+describe('THOR ARISE Backend API Endpoints', () => {
   beforeAll(async () => {
     // Set environment to use SQLite for tests
     process.env.NODE_ENV = 'test';

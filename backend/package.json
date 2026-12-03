@@ -1,7 +1,7 @@
 {
   "name": "thor-wms-backend",
   "version": "1.0.0",
-  "description": "Backend API server for Thor WMS",
+  "description": "Backend API server for THOR ARISE",
   "main": "dist/server.js",
   "scripts": {
     "build": "tsc",

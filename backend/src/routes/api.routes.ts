@@ -73,7 +73,7 @@ postMarkNotificationRead();
 // SYNC
 router.post('/sync', authenticateJWT, syncCtrl.sync);
 
-// REPORTS & EXPORTS
+// EXPORT ENDPOINTS
 router.get(
   '/reports',
   authenticateJWT,

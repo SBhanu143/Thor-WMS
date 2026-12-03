@@ -34,13 +34,13 @@ export class ReportController {
 
       if (type === 'inventory') {
         data = await this.repo.getProducts();
-        title = 'Warehouse Stock Inventory Report';
+        title = 'THOR ARISE — Stock Inventory Report';
       } else if (type === 'activity') {
         data = await this.repo.getActivityLogs(200);
-        title = 'Warehouse System Activity Audit Logs';
+        title = 'THOR ARISE — System Activity Audit Logs';
       } else if (type === 'audits') {
         data = await this.repo.getAudits();
-        title = 'Warehouse Cycle Counting Audits Report';
+        title = 'THOR ARISE — Cycle Counting Audits Report';
       } else {
         return res.status(400).json({ error: 'Invalid report type.' });
       }
@@ -132,15 +132,15 @@ export class ReportController {
     worksheet.mergeCells('A1:G1');
     const titleCell = worksheet.getCell('A1');
     titleCell.value = title;
-    titleCell.font = { name: 'Arial', size: 16, bold: true, color: { argb: 'FFFFFF' } };
+    titleCell.font = { name: 'Arial', size: 16, bold: true, color: { argb: 'D4AF37' } };
     titleCell.alignment = { vertical: 'middle', horizontal: 'center' };
-    titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: '1A237E' } }; // Dark Blue Theme
+    titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: '07080C' } };
     worksheet.getRow(1).height = 40;
 
     // Subheader info
     worksheet.mergeCells('A2:G2');
     const subCell = worksheet.getCell('A2');
-    subCell.value = `Exported on: ${new Date().toLocaleString()}`;
+    subCell.value = `THOR ARISE • Enterprise Report | Exported: ${new Date().toLocaleString()}`;
     subCell.font = { name: 'Arial', size: 10, italic: true };
     subCell.alignment = { vertical: 'middle', horizontal: 'left' };
     worksheet.getRow(2).height = 20;
@@ -160,7 +160,7 @@ export class ReportController {
       headerRow.height = 25;
       headerRow.eachCell((cell) => {
         cell.font = { bold: true, color: { argb: 'FFFFFF' } };
-        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: '3949AB' } };
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: '1F2433' } };
         cell.alignment = { vertical: 'middle', horizontal: 'center' };
       });
 
@@ -181,15 +181,16 @@ export class ReportController {
   }
 
   private generatePDF(doc: PDFKit.PDFDocument, data: any[], type: string, title: string) {
-    // Colors
-    const primaryColor = '#1A237E';
-    const secondaryColor = '#3949AB';
-    const textColor = '#333333';
-    const borderColor = '#E0E0E0';
+    // THOR ARISE Palette
+    const primaryColor = '#07080C';
+    const secondaryColor = '#B48A1E';
+    const textColor = '#1E293B';
+    const borderColor = '#E2E8F0';
 
     // Title
     doc.fillColor(primaryColor).fontSize(20).text(title, { align: 'center' });
-    doc.fontSize(10).fillColor('#666666').text(`Exported: ${new Date().toLocaleString()}`, { align: 'center' });
+    doc.fontSize(9).fillColor(secondaryColor).text('THOR ARISE • ENTERPRISE EXPORT', { align: 'center' });
+    doc.fontSize(9).fillColor('#64748B').text(`Exported: ${new Date().toLocaleString()}`, { align: 'center' });
     doc.moveDown(2);
 
     if (data.length === 0) {

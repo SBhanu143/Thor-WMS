@@ -1,283 +1,370 @@
-import React, { useState, useEffect } from 'react';
-import { useAuth } from './context/AuthContext';
-import { useLocalization } from './context/LocalizationContext';
-import { useTheme } from './context/ThemeContext';
-import { Dashboard } from './pages/Dashboard';
-import { Inventory } from './pages/Inventory';
-import { QRGenerator } from './pages/QRGenerator';
-import { CashCommandCenter } from './pages/CashCommandCenter';
-import { Reporting } from './pages/Reporting';
-import { Settings } from './pages/Settings';
-import { BarcodeSheet } from './pages/BarcodeSheet';
+import React, { useState, useEffect, Suspense } from 'react';
 import {
   LayoutDashboard,
-  Package,
   QrCode,
-  Wallet,
-  FileText,
-  Settings as SettingsIcon,
-  User,
+  Barcode,
+  Download,
+  Settings,
+  ChevronLeft,
+  ChevronRight,
+  Lock,
   Command,
-  Barcode
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
+import extensionMeta from './extension-version.json';
+import { useAuth } from './context/AuthContext';
+import { useLocalization } from './context/LocalizationContext';
+import { useHammerPet } from './context/HammerPetContext';
 import { ThunderHammer } from './components/ThunderHammer';
+import { BrandLoader } from './components/BrandLoader';
+import { BrandFooter } from './components/BrandFooter';
+import { OperatorAuthModal } from './components/OperatorAuthModal';
+import { SettingsModal } from './components/SettingsModal';
 
-const AppContent: React.FC = () => {
-  const { user, logout } = useAuth();
-  const { locale, setLocale, t } = useLocalization();
-  const { theme, setTheme } = useTheme();
+const Dashboard = React.lazy(() => import('./pages/Dashboard'));
+const QRGenerator = React.lazy(() => import('./pages/QRGenerator'));
+const BarcodeSheet = React.lazy(() => import('./pages/BarcodeSheet'));
 
-  const [currentPage, setCurrentPage] = useState<
-    'dashboard' | 'inventory' | 'qr' | 'barcode-sheet' | 'cash' | 'reporting' | 'settings'
-  >('dashboard');
+export type PageId = 'dashboard' | 'qr' | 'barcode-sheet';
 
-  // Command Palette states
-  const [showPalette, setShowPalette] = useState(false);
-  const [paletteQuery, setPaletteQuery] = useState('');
-  const [selectedPaletteIndex, setSelectedPaletteIndex] = useState(0);
+const VALID_PAGES: PageId[] = ['dashboard', 'qr', 'barcode-sheet'];
 
-  const commands = [
-    { name: 'Navigate to Dashboard', action: () => setCurrentPage('dashboard'), shortcut: 'Alt+D' },
-    { name: 'Navigate to Inventory Catalog', action: () => setCurrentPage('inventory'), shortcut: 'Alt+I' },
-    { name: 'Navigate to Smart QR Generator', action: () => setCurrentPage('qr'), shortcut: 'Alt+Q' },
-    { name: 'Navigate to Barcode Sheet Generator', action: () => setCurrentPage('barcode-sheet'), shortcut: 'Alt+B' },
-    { name: 'Navigate to Cash Command Center', action: () => setCurrentPage('cash'), shortcut: 'Alt+A' },
-    { name: 'Navigate to Reporting & Logs', action: () => setCurrentPage('reporting'), shortcut: 'Alt+R' },
-    { name: 'Navigate to Settings & Configuration', action: () => setCurrentPage('settings'), shortcut: 'Alt+S' },
-    { name: 'Toggle Theme to Dark Mode', action: () => setTheme('dark'), shortcut: '' },
-    { name: 'Toggle Theme to Light Mode', action: () => setTheme('light'), shortcut: '' },
-    { name: 'Toggle Theme to High Contrast', action: () => setTheme('high_contrast'), shortcut: '' },
-    { name: 'Toggle Language (English / తెలుగు)', action: () => setLocale(locale === 'en' ? 'te' : 'en'), shortcut: '' },
-  ];
+function resolvePageFromHash(): PageId {
+  const raw = window.location.hash.replace('#', '') as PageId;
+  return VALID_PAGES.includes(raw) ? raw : 'dashboard';
+}
 
-  const filteredCommands = commands.filter(cmd =>
-    cmd.name.toLowerCase().includes(paletteQuery.toLowerCase())
-  );
+export default function App() {
+  const { user, isLoading } = useAuth();
+  const { t } = useLocalization();
+  const { soundEnabled, setSoundEnabled, triggerPetReaction } = useHammerPet();
+
+  const [activePage, setActivePage] = useState<PageId>(resolvePageFromHash);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [commandOpen, setCommandOpen] = useState(false);
+  const [commandQuery, setCommandQuery] = useState('');
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [extActive, setExtActive] = useState(false);
+
+  const extensionVersion = extensionMeta?.version || '1.3.0';
+  const extensionZipName = `Thor-Arise-Extension-v${extensionVersion}.zip`;
+  const extensionZipHref = `/downloads/${extensionZipName}`;
+
+  const handleExtensionClick = () => {
+    setExtActive(true);
+    window.setTimeout(() => setExtActive(false), 1800);
+  };
+
+  const navigate = (page: PageId) => {
+    setActivePage(page);
+    window.location.hash = page;
+  };
 
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      // Ctrl+K to toggle palette
+    const onHashChange = () => setActivePage(resolvePageFromHash());
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        setShowPalette(prev => !prev);
-        setPaletteQuery('');
-        setSelectedPaletteIndex(0);
+        setCommandOpen((prev) => !prev);
+        setCommandQuery('');
         return;
       }
-
-      // Escape to close palette
       if (e.key === 'Escape') {
-        setShowPalette(false);
+        setCommandOpen(false);
+        setSettingsOpen(false);
+        setAuthModalOpen(false);
         return;
       }
-
-      // Alt shortcuts for navigation
       if (e.altKey) {
         const key = e.key.toLowerCase();
-        if (key === 'd') { e.preventDefault(); setCurrentPage('dashboard'); }
-        if (key === 'i') { e.preventDefault(); setCurrentPage('inventory'); }
-        if (key === 'q') { e.preventDefault(); setCurrentPage('qr'); }
-        if (key === 'b') { e.preventDefault(); setCurrentPage('barcode-sheet'); }
-        if (key === 'a') { e.preventDefault(); setCurrentPage('cash'); }
-        if (key === 'r') { e.preventDefault(); setCurrentPage('reporting'); }
-        if (key === 's') { e.preventDefault(); setCurrentPage('settings'); }
-      }
-
-      // Command palette navigation
-      if (showPalette) {
-        if (e.key === 'ArrowDown') {
+        if (key === 'd') {
           e.preventDefault();
-          setSelectedPaletteIndex(prev => (prev + 1) % filteredCommands.length);
-        } else if (e.key === 'ArrowUp') {
+          navigate('dashboard');
+        } else if (key === 'q') {
           e.preventDefault();
-          setSelectedPaletteIndex(prev => (prev - 1 + filteredCommands.length) % filteredCommands.length);
-        } else if (e.key === 'Enter') {
+          navigate('qr');
+        } else if (key === 'b') {
           e.preventDefault();
-          if (filteredCommands[selectedPaletteIndex]) {
-            filteredCommands[selectedPaletteIndex].action();
-            setShowPalette(false);
-          }
+          navigate('barcode-sheet');
         }
       }
     };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [showPalette, filteredCommands, selectedPaletteIndex]);
+  if (isLoading) {
+    return <BrandLoader />;
+  }
 
-  // Main App Layout — always shown immediately, no login gate
+  const navItems: Array<{
+    id: PageId;
+    label: string;
+    shortcut: string;
+    icon: React.ReactNode;
+  }> = [
+    {
+      id: 'dashboard',
+      label: t.common.dashboard,
+      shortcut: 'Alt+D',
+      icon: <LayoutDashboard size={17} />,
+    },
+    {
+      id: 'qr',
+      label: t.common.qrGenerator,
+      shortcut: 'Alt+Q',
+      icon: <QrCode size={17} />,
+    },
+    {
+      id: 'barcode-sheet',
+      label: t.common.barcodeSheet,
+      shortcut: 'Alt+B',
+      icon: <Barcode size={17} />,
+    },
+  ];
+
+  const commandActions = [
+    ...navItems.map((item) => ({
+      id: item.id,
+      label: item.label,
+      hint: item.shortcut,
+      action: () => {
+        navigate(item.id);
+        setCommandOpen(false);
+      },
+    })),
+    {
+      id: 'settings',
+      label: t.common.settings,
+      hint: 'Preferences',
+      action: () => {
+        setCommandOpen(false);
+        setSettingsOpen(true);
+      },
+    },
+    {
+      id: 'auth',
+      label: t.common.signOut,
+      hint: 'Operator Access',
+      action: () => {
+        setCommandOpen(false);
+        setAuthModalOpen(true);
+      },
+    },
+  ].filter((item) => item.label.toLowerCase().includes(commandQuery.trim().toLowerCase()));
+
+  const activeNav = navItems.find((item) => item.id === activePage) ?? navItems[0];
+
   return (
-    <div className="app-container" data-theme={theme}>
-
-      {/* Sidebar navigation */}
-      <aside className="sidebar premium-sidebar">
-        <div className="logo-container">
-          <ThunderHammer size={40} />
-          <div>
-            <div className="logo-text">THOR WMS</div>
-            <div className="logo-tagline">COMMAND CENTER</div>
-          </div>
+    <div className="app-container">
+      {/* Desktop Collapsible Sidebar */}
+      <aside
+        className={`sidebar ${sidebarCollapsed ? 'collapsed' : ''}`}
+        aria-label="Primary navigation"
+      >
+        <div className="logo-container" onClick={() => navigate('dashboard')} style={{ cursor: 'pointer' }}>
+          <ThunderHammer
+            size={32}
+            interactive
+            onActivate={() => triggerPetReaction('surge')}
+          />
+          {!sidebarCollapsed && <span className="logo-text">THOR ARISE</span>}
+          <button
+            type="button"
+            className="sidebar-toggle-btn"
+            onClick={(e) => {
+              e.stopPropagation();
+              setSidebarCollapsed((c) => !c);
+            }}
+            title={sidebarCollapsed ? 'Expand navigation' : 'Collapse navigation'}
+            aria-label={sidebarCollapsed ? 'Expand navigation' : 'Collapse navigation'}
+          >
+            {sidebarCollapsed ? <ChevronRight size={14} /> : <ChevronLeft size={14} />}
+          </button>
         </div>
 
-        <nav style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-          <div className="sidebar-section-title">COMMAND CENTER</div>
-          <div
-            className={`menu-item ${currentPage === 'dashboard' ? 'active' : ''}`}
-            onClick={() => setCurrentPage('dashboard')}
-          >
-            <LayoutDashboard size={18} />
-            Dashboard
-          </div>
+        <nav style={{ display: 'flex', flexDirection: 'column', gap: '4px', marginTop: '8px' }}>
+          {navItems.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className={`menu-item ${activePage === item.id ? 'active' : ''}`}
+              onClick={() => navigate(item.id)}
+              title={sidebarCollapsed ? `${item.label} (${item.shortcut})` : undefined}
+              style={{ border: 'none', background: activePage === item.id ? undefined : 'transparent', textAlign: 'left', width: '100%' }}
+            >
+              {item.icon}
+              {!sidebarCollapsed && <span>{item.label}</span>}
+            </button>
+          ))}
 
-          <div className="sidebar-section-title">INVENTORY</div>
-          <div
-            className={`menu-item ${currentPage === 'inventory' ? 'active' : ''}`}
-            onClick={() => setCurrentPage('inventory')}
+          <a
+            href={extensionZipHref}
+            download={extensionZipName}
+            className={`menu-item menu-item-extension ${extActive ? 'active' : ''}`}
+            onClick={handleExtensionClick}
+            title={sidebarCollapsed ? `Download Extension (v${extensionVersion})` : `Download THOR ARISE Chrome Extension v${extensionVersion}`}
           >
-            <Package size={18} />
-            Inventory Catalog
-          </div>
-
-          <div className="sidebar-section-title">SMART OPERATIONS</div>
-          <div
-            className={`menu-item ${currentPage === 'qr' ? 'active' : ''}`}
-            onClick={() => setCurrentPage('qr')}
-          >
-            <QrCode size={18} />
-            Thunder Scanner
-          </div>
-
-          <div
-            className={`menu-item ${currentPage === 'barcode-sheet' ? 'active' : ''}`}
-            onClick={() => setCurrentPage('barcode-sheet')}
-          >
-            <Barcode size={18} />
-            Barcode Generator
-          </div>
-
-          <div
-            className={`menu-item ${currentPage === 'cash' ? 'active' : ''}`}
-            onClick={() => setCurrentPage('cash')}
-          >
-            <Wallet size={18} />
-            Cash Denomination
-          </div>
-
-          <div
-            className={`menu-item ${currentPage === 'reporting' ? 'active' : ''}`}
-            onClick={() => setCurrentPage('reporting')}
-          >
-            <FileText size={18} />
-            Reports & Exports
-          </div>
-
-          <div className="sidebar-section-title">SYSTEM</div>
-          <div
-            className={`menu-item ${currentPage === 'settings' ? 'active' : ''}`}
-            onClick={() => setCurrentPage('settings')}
-          >
-            <SettingsIcon size={18} />
-            Settings & Config
-          </div>
+            <Download size={17} />
+            {!sidebarCollapsed && <span>Extension</span>}
+          </a>
         </nav>
 
-        {/* Sidebar user footer */}
         <div className="menu-footer">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '14px', padding: '0 8px' }}>
-            <div style={{
-              width: '32px',
-              height: '32px',
-              borderRadius: '50%',
-              background: 'rgba(255,255,255,0.05)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: 'var(--accent-secondary)'
-            }}>
-              <User size={16} />
-            </div>
-            <div>
-              <div style={{ fontSize: '13px', fontWeight: 600 }}>
-                {user?.full_name ?? 'Thor Administrator'}
-              </div>
-              <div style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>
-                {user?.role ?? 'Admin'}
-              </div>
-            </div>
-          </div>
+          <button
+            type="button"
+            className="menu-item"
+            onClick={() => setSettingsOpen(true)}
+            title={t.common.settings}
+            style={{ border: 'none', background: 'transparent', textAlign: 'left', width: '100%' }}
+          >
+            <Settings size={16} />
+            {!sidebarCollapsed && <span>{t.common.settings}</span>}
+          </button>
+
+          <button
+            type="button"
+            className="menu-item"
+            onClick={() => setAuthModalOpen(true)}
+            title={user?.full_name || 'Operator Access'}
+            style={{ border: 'none', background: 'transparent', textAlign: 'left', width: '100%' }}
+          >
+            <Lock size={16} />
+            {!sidebarCollapsed && <span style={{ fontSize: '12px' }}>{user?.username || 'admin'}</span>}
+          </button>
         </div>
       </aside>
 
-      {/* Main Pages panel */}
-      <main className="main-content">
-        {currentPage === 'dashboard' && <Dashboard />}
-        {currentPage === 'inventory' && <Inventory />}
-        {currentPage === 'qr' && <QRGenerator />}
-        {currentPage === 'barcode-sheet' && <BarcodeSheet />}
-        {currentPage === 'cash' && <CashCommandCenter />}
-        {currentPage === 'reporting' && <Reporting />}
-        {currentPage === 'settings' && <Settings />}
+      {/* Main Content */}
+      <main className={`main-content ${sidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
+        <header
+          className="flex-between"
+          style={{
+            marginBottom: '22px',
+            paddingBottom: '14px',
+            borderBottom: '1px solid var(--border-subtle)',
+            flexWrap: 'wrap',
+            gap: '12px',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <h1 style={{ fontSize: '18px', fontWeight: 700, color: 'var(--text-primary)' }}>{activeNav.label}</h1>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <button
+              type="button"
+              className="btn btn-outline btn-sm"
+              onClick={() => {
+                setCommandOpen(true);
+                setCommandQuery('');
+              }}
+              aria-label="Quick navigation"
+            >
+              <Command size={13} />
+              <span>Quick Jump</span>
+              <span className="command-palette-shortcut">Ctrl+K</span>
+            </button>
+
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => setSoundEnabled(!soundEnabled)}
+              title={soundEnabled ? 'Mute 3D Hammer sound effects' : 'Enable 3D Hammer sound effects'}
+              aria-label={soundEnabled ? 'Mute 3D Hammer sound effects' : 'Enable 3D Hammer sound effects'}
+            >
+              {soundEnabled ? <Volume2 size={15} color="var(--accent-gold)" /> : <VolumeX size={15} />}
+            </button>
+
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => setSettingsOpen(true)}
+              title={t.common.settings}
+              aria-label={t.common.settings}
+            >
+              <Settings size={15} />
+            </button>
+          </div>
+        </header>
+
+        <div className="main-view-body">
+          <Suspense fallback={<BrandLoader compact />}>
+            {activePage === 'dashboard' && <Dashboard onNavigate={navigate} />}
+            {activePage === 'qr' && <QRGenerator />}
+            {activePage === 'barcode-sheet' && <BarcodeSheet />}
+          </Suspense>
+        </div>
+
+        <BrandFooter />
       </main>
 
-      {/* Mobile Bottom Navigation Bar */}
-      <nav className="mobile-bottom-nav">
-        <div className={`nav-item ${currentPage === 'dashboard' ? 'active' : ''}`} onClick={() => setCurrentPage('dashboard')}>
-          <LayoutDashboard size={20} />
-          <span>Dashboard</span>
-        </div>
-        <div className={`nav-item ${currentPage === 'cash' ? 'active' : ''}`} onClick={() => setCurrentPage('cash')}>
-          <Wallet size={20} />
-          <span>Cash</span>
-        </div>
-        <div className={`nav-item ${currentPage === 'qr' ? 'active' : ''}`} onClick={() => setCurrentPage('qr')}>
-          <QrCode size={20} />
-          <span>Smart QR</span>
-        </div>
-        <div className={`nav-item ${currentPage === 'settings' ? 'active' : ''}`} onClick={() => setCurrentPage('settings')}>
-          <SettingsIcon size={20} />
+      {/* Mobile Bottom Nav */}
+      <nav className="mobile-bottom-nav" aria-label="Mobile navigation">
+        {navItems.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            className={`nav-item ${activePage === item.id ? 'active' : ''}`}
+            onClick={() => navigate(item.id)}
+            style={{ background: 'transparent', border: 'none' }}
+          >
+            {item.icon}
+            <span>{item.id === 'dashboard' ? 'Home' : item.id === 'qr' ? 'QR Studio' : 'Barcodes'}</span>
+          </button>
+        ))}
+        <button
+          type="button"
+          className="nav-item"
+          onClick={() => setSettingsOpen(true)}
+          style={{ background: 'transparent', border: 'none' }}
+        >
+          <Settings size={17} />
           <span>Settings</span>
-        </div>
+        </button>
       </nav>
 
-      {/* Global Command Palette (Ctrl+K) */}
-      {showPalette && (
-        <div className="command-palette-overlay" onClick={() => setShowPalette(false)}>
-          <div className="command-palette" onClick={e => e.stopPropagation()}>
-            <div style={{ display: 'flex', alignItems: 'center', borderBottom: '1px solid var(--border-glass)', padding: '0 16px' }}>
-              <Command size={18} color="var(--accent-secondary)" />
-              <input
-                autoFocus
-                type="text"
-                className="command-palette-input"
-                style={{ borderBottom: 'none' }}
-                placeholder="Search command actions (e.g. settings, light, dark...)"
-                value={paletteQuery}
-                onChange={e => {
-                  setPaletteQuery(e.target.value);
-                  setSelectedPaletteIndex(0);
-                }}
-              />
-            </div>
+      {/* Command Palette */}
+      {commandOpen && (
+        <div
+          className="command-palette-overlay"
+          onClick={() => setCommandOpen(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Command palette"
+        >
+          <div className="command-palette" onClick={(e) => e.stopPropagation()}>
+            <input
+              type="text"
+              className="command-palette-input"
+              placeholder="Jump to module or preference..."
+              value={commandQuery}
+              onChange={(e) => setCommandQuery(e.target.value)}
+              autoFocus
+            />
             <div className="command-palette-results">
-              {filteredCommands.map((cmd, idx) => (
-                <div
-                  key={cmd.name}
-                  className={`command-palette-item ${idx === selectedPaletteIndex ? 'selected' : ''}`}
-                  onClick={() => {
-                    cmd.action();
-                    setShowPalette(false);
-                  }}
-                  onMouseEnter={() => setSelectedPaletteIndex(idx)}
+              {commandActions.map((cmd) => (
+                <button
+                  key={cmd.id}
+                  type="button"
+                  className="command-palette-item"
+                  onClick={cmd.action}
+                  style={{ width: '100%', border: 'none', background: 'transparent', textAlign: 'left' }}
                 >
-                  <span>{cmd.name}</span>
-                  {cmd.shortcut && (
-                    <span className="command-palette-shortcut">{cmd.shortcut}</span>
-                  )}
-                </div>
+                  <span style={{ color: 'var(--text-primary)', fontSize: '13.5px', fontWeight: 500 }}>{cmd.label}</span>
+                  <span className="command-palette-shortcut">{cmd.hint}</span>
+                </button>
               ))}
-              {filteredCommands.length === 0 && (
-                <div style={{ padding: '16px', color: 'var(--text-muted)', fontSize: '13px', textAlign: 'center' }}>
-                  No commands match search.
+              {commandActions.length === 0 && (
+                <div style={{ padding: '14px 16px', fontSize: '13px', color: 'var(--text-muted)' }}>
+                  No matching action.
                 </div>
               )}
             </div>
@@ -285,13 +372,8 @@ const AppContent: React.FC = () => {
         </div>
       )}
 
+      <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+      <OperatorAuthModal isOpen={authModalOpen} onClose={() => setAuthModalOpen(false)} />
     </div>
   );
-};
-
-export const App: React.FC = () => {
-  return (
-    <AppContent />
-  );
-};
-export default App;
+}

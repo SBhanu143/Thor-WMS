@@ -47,7 +47,7 @@ router.get('/notifications', auth_middleware_1.authenticateJWT, whCtrl.getNotifi
 postMarkNotificationRead();
 // SYNC
 router.post('/sync', auth_middleware_1.authenticateJWT, syncCtrl.sync);
-// REPORTS & EXPORTS
+// EXPORT ENDPOINTS
 router.get('/reports', auth_middleware_1.authenticateJWT, (0, auth_middleware_1.requireRole)(['Admin', 'WarehouseManager']), repCtrl.getReportsList);
 router.get('/reports/export', auth_middleware_1.authenticateJWT, (0, auth_middleware_1.requireRole)(['Admin', 'WarehouseManager']), repCtrl.exportReport);
 // ADMIN ACTIVITY LOGS & AUDIT TRAILS

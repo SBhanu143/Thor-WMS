@@ -1,44 +1,51 @@
 /**
- * Thor WMS — Chrome Storage Utility
+ * THOR ARISE — Chrome Extension Storage Utility
  * Uses chrome.storage.local when available, falls back to localStorage.
  */
 
 export interface HistoryItem {
   id: string;
-  type: 'qr' | 'barcode' | 'bin' | 'bb' | 'empty_bin';
+  type: 'qr' | 'barcode' | 'smart';
   value: string;
   timestamp: number;
 }
 
 export interface ExtensionSettings {
+  petVisible: boolean;
   soundEnabled: boolean;
+  petVolume: number;
+  scannerBeep: boolean;
   autoStopScanner: boolean;
   reducedMotion: 'auto' | 'on' | 'off';
 }
 
-const DEFAULT_SETTINGS: ExtensionSettings = {
-  soundEnabled: true,
+export const DEFAULT_SETTINGS: ExtensionSettings = {
+  petVisible: true,
+  soundEnabled: false,
+  petVolume: 0.35,
+  scannerBeep: true,
   autoStopScanner: true,
   reducedMotion: 'auto',
 };
 
-const HISTORY_KEY = 'thor_wms_ext_history';
-const SETTINGS_KEY = 'thor_wms_ext_settings';
+const HISTORY_KEY = 'thor_arise_ext_history';
+const LEGACY_HISTORY_KEY = 'thor_wms_ext_history';
+const SETTINGS_KEY = 'thor_arise_ext_settings';
 const MAX_HISTORY = 50;
 
-const isExtension = typeof chrome !== 'undefined' && chrome.storage?.local;
+const isExtension = typeof chrome !== 'undefined' && Boolean(chrome.storage?.local);
 
 async function getFromStorage<T>(key: string, fallback: T): Promise<T> {
   if (isExtension) {
     return new Promise((resolve) => {
       chrome.storage.local.get(key, (result) => {
-        resolve(result[key] ?? fallback);
+        resolve((result[key] as T) ?? fallback);
       });
     });
   }
   try {
     const raw = localStorage.getItem(key);
-    return raw ? JSON.parse(raw) : fallback;
+    return raw ? (JSON.parse(raw) as T) : fallback;
   } catch {
     return fallback;
   }
@@ -60,23 +67,26 @@ export async function addHistoryItem(item: Omit<HistoryItem, 'id' | 'timestamp'>
     id: `h-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     timestamp: Date.now(),
   };
-  // Deduplicate: skip if same type+value in last 3 entries
-  const isDupe = history.slice(0, 3).some(h => h.type === item.type && h.value === item.value);
+  const isDupe = history.slice(0, 3).some((h) => h.type === item.type && h.value === item.value);
   if (isDupe) return;
   const updated = [newItem, ...history].slice(0, MAX_HISTORY);
   await setToStorage(HISTORY_KEY, updated);
 }
 
 export async function getHistory(): Promise<HistoryItem[]> {
-  return getFromStorage<HistoryItem[]>(HISTORY_KEY, []);
+  const current = await getFromStorage<HistoryItem[]>(HISTORY_KEY, []);
+  if (current.length > 0) return current;
+  return getFromStorage<HistoryItem[]>(LEGACY_HISTORY_KEY, []);
 }
 
 export async function clearHistory(): Promise<void> {
   await setToStorage(HISTORY_KEY, []);
+  await setToStorage(LEGACY_HISTORY_KEY, []);
 }
 
 export async function getSettings(): Promise<ExtensionSettings> {
-  return getFromStorage<ExtensionSettings>(SETTINGS_KEY, DEFAULT_SETTINGS);
+  const saved = await getFromStorage<Partial<ExtensionSettings>>(SETTINGS_KEY, {});
+  return { ...DEFAULT_SETTINGS, ...saved };
 }
 
 export async function saveSettings(settings: ExtensionSettings): Promise<void> {
