@@ -39,6 +39,7 @@ import {
   verifyCanvasQr,
 } from '../utils/qrEngine';
 import type { QrContentMode, QrErrorCorrection } from '../utils/qrEngine';
+import { buildA4PdfDocument } from '../utils/labelSheetEngine';
 import { useHammerPet } from '../context/HammerPetContext';
 import { recordQrTelemetry } from '../utils/telemetry';
 
@@ -103,7 +104,7 @@ export const QRGenerator: React.FC = () => {
 
   // Batch QR state
   const [batchText, setBatchText] = useState('');
-  const [batchResults, setBatchResults] = useState<{ value: string; dataUrl: string; valid: boolean }[]>([]);
+  const [batchResults, setBatchResults] = useState<{ value: string; dataUrl: string; valid: boolean; title: string }[]>([]);
   const [batchProgress, setBatchProgress] = useState<{ running: boolean; done: number; total: number; totalMs: number }>({
     running: false,
     done: 0,
@@ -455,12 +456,12 @@ export const QRGenerator: React.FC = () => {
     reader.readAsDataURL(file);
   };
 
-  // Non-blocking chunked Batch QR Generator
+  // Non-blocking chunked Batch QR Generator (supports newlines, tabs, commas; isolated canvas per item)
   const handleRunBatch = async () => {
     const items = Array.from(
       new Set(
         batchText
-          .split(/[\n\r]+/)
+          .split(/[\n\r\t,]+/)
           .map(s => s.trim())
           .filter(Boolean)
       )
@@ -469,20 +470,29 @@ export const QRGenerator: React.FC = () => {
 
     setBatchProgress({ running: true, done: 0, total: items.length, totalMs: 0 });
     const start = performance.now();
-    const results: { value: string; dataUrl: string; valid: boolean }[] = [];
-    const workCanvas = document.createElement('canvas');
+    const results: { value: string; dataUrl: string; valid: boolean; title: string }[] = [];
 
     for (let i = 0; i < items.length; i++) {
       const val = items[i];
-      await renderQrToCanvas(workCanvas, val, {
-        size: 200,
+      const itemCanvas = document.createElement('canvas');
+      await renderQrToCanvas(itemCanvas, val, {
+        size: 220,
         errorCorrectionLevel: ecLevel,
         margin: qrMargin,
         darkColor,
         lightColor,
       });
-      const check = verifyCanvasQr(workCanvas, val, 0);
-      results.push({ value: val, dataUrl: workCanvas.toDataURL('image/png'), valid: check.valid });
+      const check = verifyCanvasQr(itemCanvas, val, 0);
+      const kind = detectInputType(val);
+      const title =
+        kind === 'product'
+          ? 'PRODUCT SKU BARCODE'
+          : kind === 'empty_bin'
+          ? 'EMPTY STORAGE BIN'
+          : kind === 'bin'
+          ? 'STORAGE BIN CODE'
+          : 'QR CODE';
+      results.push({ value: val, dataUrl: itemCanvas.toDataURL('image/png'), valid: check.valid, title });
 
       if (i % 10 === 0 || i === items.length - 1) {
         setBatchProgress({
@@ -491,10 +501,28 @@ export const QRGenerator: React.FC = () => {
           total: items.length,
           totalMs: performance.now() - start,
         });
-        await new Promise(r => setTimeout(r, 0)); // Yield to keep UI responsive
+        await new Promise(r => setTimeout(r, 0));
       }
     }
     setBatchResults(results);
+    const allValid = results.every(r => r.valid);
+    triggerPetReaction(allValid ? 'success' : 'error');
+  };
+
+  const handleDownloadBatchPdf = () => {
+    if (batchResults.length === 0) return;
+    const doc = buildA4PdfDocument(
+      batchResults.map(r => r.value),
+      {
+        labelMode: 'qr',
+        symbology: 'CODE128',
+        showText: true,
+        includeBrandHeader: true,
+        brandHeading: 'THOR CREATIONS WMS',
+      }
+    );
+    doc.save(`thor-wms-qr-batch-${Date.now()}.pdf`);
+    triggerPetReaction('success');
   };
 
   const handleToggleFavorite = (code: string) => {
@@ -843,10 +871,15 @@ export const QRGenerator: React.FC = () => {
                 Generate and automatically decode-verify dozens of QR codes locally without blocking the UI.
               </p>
             </div>
-            <div style={{ display: 'flex', gap: '8px' }}>
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
               <button className="btn btn-outline" onClick={() => { setBatchText(''); setBatchResults([]); }}>
                 Clear
               </button>
+              {batchResults.length > 0 && (
+                <button className="btn btn-outline" onClick={handleDownloadBatchPdf}>
+                  <Download size={14} /> Export A4 PDF
+                </button>
+              )}
               <button className="btn btn-primary" onClick={handleRunBatch} disabled={!batchText.trim() || batchProgress.running}>
                 <Zap size={14} /> {batchProgress.running ? `Generating ${batchProgress.done}/${batchProgress.total}` : 'Generate Batch'}
               </button>
@@ -855,11 +888,11 @@ export const QRGenerator: React.FC = () => {
 
           <textarea
             className="form-input mono"
-            rows={5}
-            placeholder="Enter one code, URL, or bin location per line (e.g. A-01-D-5, BB1042, https://thor-arise.io)..."
+            rows={6}
+            placeholder="Enter codes, URLs, or bin locations (one per line or comma-separated, e.g. A-01-B-2, A-01-B-3, THOR-ITEM-1001)..."
             value={batchText}
             onChange={e => setBatchText(e.target.value)}
-            style={{ marginBottom: '16px', fontSize: '13px' }}
+            style={{ marginBottom: '16px', fontSize: '13px', lineHeight: 1.55 }}
           />
 
           {batchProgress.total > 0 && (
@@ -869,22 +902,37 @@ export const QRGenerator: React.FC = () => {
           )}
 
           {batchResults.length > 0 && (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: '12px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(175px, 1fr))', gap: '14px' }}>
               {batchResults.map((item, idx) => (
                 <div
                   key={`${item.value}-${idx}`}
                   style={{
                     background: '#ffffff',
-                    color: '#05070b',
+                    color: '#000000',
                     borderRadius: '10px',
-                    padding: '10px',
+                    padding: '12px',
                     textAlign: 'center',
-                    border: `2px solid ${item.valid ? '#10b981' : '#ef4444'}`,
+                    border: '2px solid #000000',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
                   }}
                 >
-                  <img src={item.dataUrl} alt={item.value} style={{ width: '110px', height: '110px', display: 'block', margin: '0 auto 6px' }} />
-                  <div className="mono" style={{ fontSize: '11px', fontWeight: 700, wordBreak: 'break-all' }}>{item.value}</div>
-                  <div style={{ fontSize: '10px', fontWeight: 700, color: item.valid ? '#059669' : '#dc2626', marginTop: '3px' }}>
+                  <div style={{ fontSize: '9.5px', fontWeight: 900, letterSpacing: '0.07em', borderBottom: '1.5px solid #000000', width: '100%', paddingBottom: '5px', marginBottom: '8px' }}>
+                    THOR CREATIONS WMS
+                  </div>
+                  <img
+                    src={item.dataUrl}
+                    alt={item.value}
+                    style={{ width: '116px', height: '116px', display: 'block', margin: '0 auto 8px', imageRendering: 'pixelated' }}
+                  />
+                  <div style={{ fontSize: '9px', fontWeight: 800, letterSpacing: '0.06em', color: '#000000' }}>
+                    {item.title}
+                  </div>
+                  <div className="mono" style={{ fontSize: '11.5px', fontWeight: 800, wordBreak: 'break-word', marginTop: '2px' }}>
+                    {item.value}
+                  </div>
+                  <div style={{ fontSize: '10px', fontWeight: 700, color: item.valid ? '#059669' : '#dc2626', marginTop: '4px' }}>
                     {item.valid ? '✓ Verified' : '✗ Check Contrast'}
                   </div>
                 </div>
@@ -1152,7 +1200,7 @@ export const QRGenerator: React.FC = () => {
                 background: '#ffffff',
                 color: '#000000',
                 width: '300px',
-                padding: '20px',
+                padding: '20px 22px',
                 borderRadius: '10px',
                 border: '2px solid #000000',
                 display: 'flex',
@@ -1162,17 +1210,35 @@ export const QRGenerator: React.FC = () => {
                 boxShadow: '0 14px 36px rgba(0,0,0,0.45)',
               }}
             >
-              <div className="sqr-mobile-qr-title" style={{ fontSize: '14px', fontWeight: 900, borderBottom: '2px solid #000', width: '100%', paddingBottom: '6px', marginBottom: '12px', letterSpacing: '0.1em' }}>
-                THOR ARISE
+              <div
+                className="sqr-mobile-qr-title"
+                style={{
+                  fontSize: '13.5px',
+                  fontWeight: 900,
+                  borderBottom: '1.5px solid #000000',
+                  width: '100%',
+                  paddingBottom: '8px',
+                  marginBottom: '14px',
+                  letterSpacing: '0.09em',
+                  color: '#000000',
+                }}
+              >
+                THOR CREATIONS WMS
               </div>
 
               {activePayload ? (
                 <>
                   <canvas
                     ref={previewCanvasRef}
-                    style={{ maxWidth: '170px', maxHeight: '170px', width: 'auto', height: 'auto', marginBottom: '10px', imageRendering: 'pixelated' }}
+                    style={{
+                      width: '180px',
+                      height: '180px',
+                      display: 'block',
+                      margin: '0 auto 12px',
+                      imageRendering: 'pixelated',
+                    }}
                   />
-                  <div style={{ fontSize: '12px', fontWeight: 800, letterSpacing: '0.06em' }}>
+                  <div style={{ fontSize: '11.5px', fontWeight: 800, letterSpacing: '0.07em', color: '#000000' }}>
                     {contentMode === 'smart'
                       ? detectedType === 'product'
                         ? 'PRODUCT SKU BARCODE'
@@ -1181,13 +1247,24 @@ export const QRGenerator: React.FC = () => {
                           : 'STORAGE BIN CODE'
                       : `${contentMode.toUpperCase()} QR CODE`}
                   </div>
-                  <div className="sqr-mobile-qr-code mono" style={{ fontSize: '14px', fontWeight: 800, marginTop: '4px', wordBreak: 'break-all' }}>
+                  <div
+                    className="sqr-mobile-qr-code mono"
+                    style={{
+                      fontSize: '15px',
+                      fontWeight: 800,
+                      marginTop: '4px',
+                      wordBreak: 'break-word',
+                      color: '#000000',
+                      lineHeight: 1.25,
+                    }}
+                  >
                     {activePayload.length > 64 ? activePayload.slice(0, 64) + '...' : activePayload}
                   </div>
                 </>
               ) : (
-                <div style={{ height: '160px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#64748b', fontSize: '13px' }}>
-                  Enter data to generate verified QR
+                <div style={{ height: '180px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: '#64748b', fontSize: '13px', gap: '6px' }}>
+                  <span style={{ fontWeight: 700, color: '#475569' }}>STANDBY</span>
+                  <span>Enter data to generate verified QR</span>
                 </div>
               )}
             </div>

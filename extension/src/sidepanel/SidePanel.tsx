@@ -1,28 +1,22 @@
-import React, { useState, useEffect, useRef, Suspense } from 'react';
-import QRCode from 'qrcode';
+import React, { useState, useEffect, useLayoutEffect, useRef, useCallback, Suspense } from 'react';
 import JsBarcode from 'jsbarcode';
-import { QRCodeReader, BinaryBitmap, HybridBinarizer, RGBLuminanceSource, DecodeHintType } from '@zxing/library';
 import {
   QrCode,
   Barcode,
   History as HistoryIcon,
   Settings,
+  Camera,
   Trash2,
   AlertTriangle,
   Sparkles,
   Keyboard,
+  CheckCircle2,
   X,
 } from 'lucide-react';
-import {
-  formatBinLocation,
-  formatBB,
-  formatEmptyBin,
-  validateBin,
-  validateBB,
-  validateEmptyBin,
-} from '../utils/formatter';
+import { analyzeAndFormatScannerInput, renderAndVerifyCanvasQr } from '../utils/qrLocal';
 import { Header } from '../components/Header';
 import { ThunderHammer } from '../components/ThunderHammer';
+import { ThunderScanner } from '../components/ThunderScanner';
 import { ResultCard } from '../components/ResultCard';
 import { Toast, useToast } from '../components/Toast';
 import { playHammerSound } from '../utils/hammerSound';
@@ -63,71 +57,102 @@ function validateBarcode(value: string, format: BarcodeSymbology): string | null
   }
 }
 
-function analyzeScannerValue(
-  raw: string,
-  strictSubmit = false
-): { normalized: string; category: string | null; error: string | null } {
-  const trimmed = raw.trim();
-  if (!trimmed) {
-    return {
-      normalized: '',
-      category: null,
-      error: strictSubmit ? 'Invalid input: enter a barcode, URL, or bin code' : null,
-    };
+function getLabelTitleForCategory(category: string | null): string {
+  switch (category) {
+    case 'BIN LOCATION':
+      return 'STORAGE BIN CODE';
+    case 'EMPTY BIN':
+      return 'EMPTY STORAGE BIN';
+    case 'BB BIN':
+      return 'BB STORAGE BIN';
+    case 'BARCODE':
+      return 'PRODUCT SKU BARCODE';
+    case 'URL':
+      return 'URL QR CODE';
+    default:
+      return 'QR CODE';
   }
-  if (/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/.test(trimmed) || trimmed.length > 2048) {
-    return {
-      normalized: trimmed,
-      category: null,
-      error: 'Unsupported control characters or payload exceeds 2048 chars',
-    };
-  }
-  if (/^https?:\/\/\S+$/i.test(trimmed)) {
-    return { normalized: trimmed, category: 'URL', error: null };
-  }
-  if (/^\d+$/.test(trimmed)) {
-    if (trimmed.length < 4 && strictSubmit) {
-      return { normalized: trimmed, category: null, error: 'Barcode must be at least 4 digits' };
-    }
-    return { normalized: trimmed, category: 'BARCODE', error: null };
-  }
-  if (/^bb/i.test(trimmed) && !/\s/.test(trimmed) && /^[a-z0-9-]+$/i.test(trimmed)) {
-    const formatted = formatBB(trimmed);
-    const check = validateBB(formatted);
-    if (check.valid) return { normalized: formatted, category: 'BB BIN', error: null };
-    return {
-      normalized: strictSubmit ? formatted : trimmed,
-      category: null,
-      error: strictSubmit ? check.error || 'Invalid BB code' : null,
-    };
-  }
-  if (/^[a-z]{3}-?\d+$/i.test(trimmed)) {
-    const formatted = formatEmptyBin(trimmed);
-    const check = validateEmptyBin(formatted);
-    if (check.valid) return { normalized: formatted, category: 'EMPTY BIN', error: null };
-  }
-  if (/^[a-z]+-?\d+-?[a-z]+-?\d+$/i.test(trimmed)) {
-    const formatted = formatBinLocation(trimmed);
-    const check = validateBin(formatted);
-    if (check.valid) return { normalized: formatted, category: 'BIN LOCATION', error: null };
-  }
-  if (/^[a-z0-9]+-[a-z0-9-]*$/i.test(trimmed) && /-$/i.test(trimmed) && strictSubmit) {
-    return {
-      normalized: trimmed,
-      category: null,
-      error: 'Incomplete bin or SKU format (e.g. A-01-D-5 or ABC-123)',
-    };
-  }
-  return { normalized: trimmed, category: 'CODE', error: null };
 }
+
+function getDetectedBannerText(category: string | null): string {
+  switch (category) {
+    case 'BIN LOCATION':
+      return 'BIN LOCATION DETECTED';
+    case 'EMPTY BIN':
+      return 'EMPTY BIN DETECTED';
+    case 'BB BIN':
+      return 'BB BIN DETECTED';
+    case 'BARCODE':
+      return 'PRODUCT BARCODE DETECTED';
+    case 'URL':
+      return 'URL DETECTED';
+    default:
+      return 'CODE DETECTED';
+  }
+}
+
+const QrLabelCanvas: React.FC<{
+  payload: string;
+  ecLevel: 'L' | 'M' | 'Q' | 'H';
+  onVerify: (valid: boolean | null) => void;
+}> = ({ payload, ecLevel, onVerify }) => {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  useLayoutEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    if (!payload) {
+      canvas.width = 180;
+      canvas.height = 140;
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 4]);
+        ctx.strokeRect(18, 14, 144, 112);
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#475569';
+        ctx.font = '700 11px Arial, Helvetica, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('STANDBY', canvas.width / 2, 66);
+        ctx.fillStyle = '#64748b';
+        ctx.font = '600 9.5px monospace';
+        ctx.fillText('NO ACTIVE CODE', canvas.width / 2, 84);
+      }
+      onVerify(null);
+      return;
+    }
+
+    try {
+      const res = renderAndVerifyCanvasQr(canvas, payload, ecLevel, 212);
+      onVerify(res.valid);
+    } catch {
+      onVerify(false);
+    }
+  }, [payload, ecLevel, onVerify]);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      style={
+        payload
+          ? { width: '196px', height: '196px', display: 'block', imageRendering: 'pixelated' }
+          : { width: '180px', height: '140px', display: 'block' }
+      }
+    />
+  );
+};
 
 export const SidePanel: React.FC = () => {
   const [activeTab, setActiveTab] = useState<TabId>('qr');
   const [qrInput, setQrInput] = useState<string>('');
   const [ecLevel] = useState<'L' | 'M' | 'Q' | 'H'>('M');
   const [qrVerified, setQrVerified] = useState<boolean | null>(null);
+  const [scannerOpen, setScannerOpen] = useState<boolean>(false);
   const [scannerError, setScannerError] = useState<string | null>(null);
-  const [decodedMeta, setDecodedMeta] = useState<string | null>(null);
 
   const [barcodeInput, setBarcodeInput] = useState<string>('THOR-SKU-8901');
   const [symbology, setSymbology] = useState<BarcodeSymbology>('CODE128');
@@ -136,13 +161,17 @@ export const SidePanel: React.FC = () => {
   const [settings, setSettings] = useState<ExtensionSettings>(DEFAULT_SETTINGS);
   const [reaction, setReaction] = useState<{ type: ExtHammerReaction; id: number } | null>(null);
 
-  const qrCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const scannerInputRef = useRef<HTMLInputElement | null>(null);
   const barcodeCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const toast = useToast();
 
   const triggerReaction = (type: Exclude<ExtHammerReaction, 'idle'>) => {
     setReaction({ type, id: Date.now() + Math.random() });
   };
+
+  const handleQrVerified = useCallback((valid: boolean | null) => {
+    setQrVerified(valid);
+  }, []);
 
   useEffect(() => {
     getSettings().then(setSettings);
@@ -151,7 +180,8 @@ export const SidePanel: React.FC = () => {
     if (typeof chrome !== 'undefined' && chrome.storage?.local) {
       chrome.storage.local.get('thor_pending_input', (res) => {
         if (typeof res?.thor_pending_input === 'string' && res.thor_pending_input.trim()) {
-          setQrInput(res.thor_pending_input.trim());
+          const formatted = analyzeAndFormatScannerInput(res.thor_pending_input.trim(), false);
+          setQrInput(formatted.shouldRewriteInput ? formatted.canonical : res.thor_pending_input.trim());
           chrome.storage.local.remove('thor_pending_input');
         }
       });
@@ -163,75 +193,12 @@ export const SidePanel: React.FC = () => {
     void saveSettings(next);
   };
 
-  // Render & decode-verify live QR Canvas (with immediate THOR CREATIONS WMS standby preview)
+  // Reset verification cleanly when input empties
   useEffect(() => {
-    if (activeTab !== 'qr' || !qrCanvasRef.current) {
+    if (!qrInput.trim()) {
       setQrVerified(null);
-      return;
     }
-
-    const canvas = qrCanvasRef.current;
-    const analysis = analyzeScannerValue(qrInput);
-    const payload = !scannerError ? (analysis.normalized || qrInput.trim()) : '';
-
-    if (!payload) {
-      canvas.width = 196;
-      canvas.height = 148;
-      const ctx = canvas.getContext('2d');
-      if (ctx) {
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.strokeStyle = '#cbd5e1';
-        ctx.lineWidth = 2;
-        ctx.setLineDash([6, 4]);
-        ctx.strokeRect(24, 16, 148, 116);
-        ctx.setLineDash([]);
-        ctx.fillStyle = '#64748b';
-        ctx.font = '700 11px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('THOR CREATIONS WMS', canvas.width / 2, 68);
-        ctx.fillStyle = '#94a3b8';
-        ctx.font = '600 10px monospace';
-        ctx.fillText('READY FOR SCAN', canvas.width / 2, 86);
-      }
-      setQrVerified(null);
-      return;
-    }
-
-    QRCode.toCanvas(
-      canvas,
-      payload,
-      {
-        width: 196,
-        margin: 2,
-        errorCorrectionLevel: ecLevel,
-        color: { dark: '#090a0f', light: '#ffffff' },
-      },
-      (err) => {
-        if (err) {
-          setQrVerified(false);
-          return;
-        }
-        try {
-          const ctx = canvas.getContext('2d', { willReadFrequently: true });
-          if (!ctx) return;
-          const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-          const lum = new Uint8ClampedArray(canvas.width * canvas.height);
-          for (let i = 0; i < lum.length; i++) {
-            lum[i] = ((imgData.data[i * 4] + imgData.data[i * 4 + 1] * 2 + imgData.data[i * 4 + 2]) >> 2) & 0xff;
-          }
-          const src = new RGBLuminanceSource(lum, canvas.width, canvas.height);
-          const bmp = new BinaryBitmap(new HybridBinarizer(src));
-          const hints = new Map();
-          hints.set(DecodeHintType.TRY_HARDER, true);
-          const decoded = new QRCodeReader().decode(bmp, hints).getText();
-          setQrVerified(decoded === payload);
-        } catch {
-          setQrVerified(false);
-        }
-      }
-    );
-  }, [activeTab, qrInput, ecLevel, scannerError]);
+  }, [qrInput]);
 
   // Render live Barcode Canvas
   const barcodeError = validateBarcode(barcodeInput.trim(), symbology);
@@ -251,22 +218,28 @@ export const SidePanel: React.FC = () => {
   }, [activeTab, barcodeInput, symbology, barcodeError]);
 
   const commitScannerCode = async (rawValue: string, source: 'camera' | 'keyboard' | 'manual') => {
-    const res = analyzeScannerValue(rawValue, true);
+    const res = analyzeAndFormatScannerInput(rawValue, true);
     if (res.error) {
       setScannerError(res.error);
-      setDecodedMeta(null);
+      setQrVerified(false);
       triggerReaction('error');
       toast.showToast(res.error, 'error');
       return;
     }
 
     setScannerError(null);
-    setQrInput(res.normalized);
-    setDecodedMeta(`${res.category || 'CODE'} • ${source.toUpperCase()}`);
-    await addHistoryItem({ type: res.category === 'BARCODE' ? 'barcode' : 'qr', value: res.normalized });
+    setQrInput(res.canonical);
+    await addHistoryItem({ type: res.category === 'BARCODE' ? 'barcode' : 'qr', value: res.canonical });
     setHistory(await getHistory());
     triggerReaction('success');
-    toast.showToast(`Decoded: ${res.normalized.slice(0, 32)}`, 'success');
+    toast.showToast(
+      source === 'camera'
+        ? `Camera decoded: ${res.canonical.slice(0, 28)}`
+        : source === 'keyboard'
+        ? `Scanner decoded: ${res.canonical.slice(0, 28)}`
+        : `Encoded: ${res.canonical.slice(0, 28)}`,
+      'success'
+    );
   };
 
   // Global physical HID barcode scanner keyboard wedge capture on QR/Scanner tab
@@ -304,11 +277,42 @@ export const SidePanel: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab]);
 
-  const handleScannerInputChange = (val: string) => {
-    setQrInput(val);
-    const analysis = analyzeScannerValue(val, false);
+  const handleScannerInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const raw = e.target.value;
+    const cursorPos = e.target.selectionStart ?? raw.length;
+    const analysis = analyzeAndFormatScannerInput(raw, false);
+
     setScannerError(analysis.error);
-    setDecodedMeta(analysis.category ? `${analysis.category}${qrVerified ? ' • VERIFIED' : ''}` : null);
+    if (!raw.trim()) {
+      setQrInput('');
+      setQrVerified(null);
+      return;
+    }
+
+    if (analysis.shouldRewriteInput) {
+      const alnumBeforeCursor = raw.slice(0, cursorPos).replace(/[^a-zA-Z0-9]/g, '').length;
+      const nextVal = analysis.canonical;
+      setQrInput(nextVal);
+      requestAnimationFrame(() => {
+        const inputEl = scannerInputRef.current;
+        if (!inputEl) return;
+        let alnumCount = 0;
+        let targetPos = nextVal.length;
+        for (let i = 0; i < nextVal.length; i++) {
+          if (/[a-zA-Z0-9]/.test(nextVal[i])) {
+            alnumCount++;
+          }
+          if (alnumCount >= alnumBeforeCursor) {
+            targetPos = i + 1;
+            break;
+          }
+        }
+        if (cursorPos >= raw.length) targetPos = nextVal.length;
+        inputEl.setSelectionRange(targetPos, targetPos);
+      });
+    } else {
+      setQrInput(raw);
+    }
   };
 
   const handleScannerInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -381,89 +385,146 @@ export const SidePanel: React.FC = () => {
       </nav>
 
       <main className="ext-body">
-        {activeTab === 'qr' && (
-          <>
-            <div className="thunder-scanner-card">
-              {/* Scanner Header */}
-              <div className="scanner-header-row">
-                <div>
-                  <div className="scanner-brand-title">THOR ARISE</div>
-                  <div className="scanner-brand-sub">THUNDER SCANNER</div>
-                </div>
-                <div className={`scanner-status-pill ${scannerError ? 'is-error' : ''}`}>
-                  <span className="scanner-status-dot" />
-                  <span>{scannerError ? 'INVALID' : 'READY'}</span>
-                </div>
-              </div>
+        {activeTab === 'qr' && (() => {
+          const analysis = analyzeAndFormatScannerInput(qrInput, false);
+          const hasInput = qrInput.trim().length > 0;
+          const activeVal = !scannerError ? analysis.canonical : '';
+          const isValidDetected = Boolean(activeVal) && !scannerError && qrVerified !== false;
+          const isStandby = !activeVal || Boolean(scannerError);
 
-              {/* Barcode / Location String Input */}
-              <div className="scanner-input-group">
-                <label htmlFor="thunder-scanner-input" className="scanner-input-heading">
-                  SCAN BARCODE OR TYPE LOCATION STRING
-                </label>
-                <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-                  <input
-                    id="thunder-scanner-input"
-                    type="text"
-                    className="ext-input mono"
-                    value={qrInput}
-                    onChange={(e) => handleScannerInputChange(e.target.value)}
-                    onKeyDown={handleScannerInputKeyDown}
-                    placeholder="Enter Barcode or Bin Code"
-                    style={{ paddingRight: qrInput ? '30px' : undefined }}
+          return (
+            <>
+              <div className="thunder-scanner-card">
+                {/* Scanner Header */}
+                <div className="scanner-header-row">
+                  <div>
+                    <div className="scanner-brand-title">THOR ARISE</div>
+                    <div className="scanner-brand-sub">THUNDER SCANNER</div>
+                  </div>
+                  <div
+                    className={`scanner-status-pill ${
+                      scannerError || (hasInput && qrVerified === false)
+                        ? 'is-error'
+                        : scannerOpen
+                        ? 'is-active'
+                        : ''
+                    }`}
+                  >
+                    <span className="scanner-status-dot" />
+                    <span>
+                      {scannerError || (hasInput && qrVerified === false)
+                        ? 'INVALID'
+                        : scannerOpen
+                        ? 'SCANNING'
+                        : isValidDetected
+                        ? 'DECODED'
+                        : 'READY'}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Full-Width OPEN SCANNER Action */}
+                <button
+                  type="button"
+                  className={`scanner-open-btn ${scannerOpen ? 'is-open' : ''}`}
+                  onClick={() => setScannerOpen((v) => !v)}
+                >
+                  <Camera size={16} />
+                  <span>{scannerOpen ? 'CLOSE SCANNER' : 'OPEN SCANNER'}</span>
+                </button>
+
+                {scannerOpen && (
+                  <ThunderScanner
+                    autoStart
+                    scannerBeep={settings.scannerBeep}
+                    autoStop={settings.autoStopScanner}
+                    volume={settings.petVolume}
+                    onScanSuccess={async (decoded) => {
+                      await commitScannerCode(decoded, 'camera');
+                      if (settings.autoStopScanner) setScannerOpen(false);
+                    }}
+                    onScanError={(msg) => {
+                      setScannerError(msg);
+                      triggerReaction('error');
+                      toast.showToast(msg, 'error');
+                    }}
                   />
-                  {qrInput && (
-                    <button
-                      type="button"
-                      className="icon-btn"
-                      onClick={() => {
-                        setQrInput('');
-                        setScannerError(null);
-                        setDecodedMeta(null);
-                      }}
-                      aria-label="Clear scanner input"
-                      style={{ position: 'absolute', right: '4px', width: '24px', height: '24px' }}
-                    >
-                      <X size={13} />
-                    </button>
+                )}
+
+                {/* Wide Centered Barcode / Location String Input */}
+                <div className="scanner-input-group">
+                  <label htmlFor="thunder-scanner-input" className="scanner-input-heading">
+                    SCAN BARCODE OR TYPE LOCATION STRING
+                  </label>
+                  <div className="scanner-input-wrap">
+                    <input
+                      ref={scannerInputRef}
+                      id="thunder-scanner-input"
+                      type="text"
+                      className="scanner-hero-input"
+                      value={qrInput}
+                      onChange={handleScannerInputChange}
+                      onKeyDown={handleScannerInputKeyDown}
+                      placeholder="Enter Barcode or Bin Code"
+                    />
+                    {qrInput && (
+                      <button
+                        type="button"
+                        className="scanner-clear-btn"
+                        onClick={() => {
+                          setQrInput('');
+                          setScannerError(null);
+                          setQrVerified(null);
+                        }}
+                        aria-label="Clear scanner input"
+                        title="Clear input"
+                      >
+                        <X size={14} />
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Verification / Waiting State Indicator */}
+                  {scannerError ? (
+                    <div className="scanner-wait-bar is-error">
+                      <AlertTriangle size={14} />
+                      <span>{scannerError}</span>
+                    </div>
+                  ) : hasInput && qrVerified === false ? (
+                    <div className="scanner-wait-bar is-error">
+                      <AlertTriangle size={14} />
+                      <span>QR ENCODING VERIFICATION FAILED</span>
+                    </div>
+                  ) : isValidDetected ? (
+                    <div className="scanner-wait-bar is-valid">
+                      <CheckCircle2 size={14} />
+                      <span>{getDetectedBannerText(analysis.category)}</span>
+                    </div>
+                  ) : (
+                    <div className="scanner-wait-bar">
+                      <Keyboard size={13} />
+                      <span>WAITING FOR KEYBOARD / SCANNER INPUT</span>
+                    </div>
                   )}
                 </div>
-
-                <div
-                  className={`scanner-wait-bar ${
-                    scannerError ? 'is-error' : decodedMeta ? 'is-valid' : ''
-                  }`}
-                >
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                    <Keyboard size={12} />
-                    <span>
-                      {scannerError
-                        ? scannerError
-                        : decodedMeta
-                        ? `DECODED • ${decodedMeta}`
-                        : 'WAITING FOR KEYBOARD / SCANNER INPUT'}
-                    </span>
-                  </span>
-                </div>
               </div>
-            </div>
 
-            {(() => {
-              const analysis = analyzeScannerValue(qrInput);
-              const activeVal = !scannerError ? (analysis.normalized || qrInput.trim()) : '';
-              const isDefault = !activeVal;
-              return (
-                <ResultCard
-                  value={isDefault ? 'Ready to scan or enter a value' : activeVal}
-                  type={isDefault ? 'THOR CREATIONS WMS' : (analysis.category || `QR (${ecLevel})`)}
-                  isDefaultPreview={isDefault}
-                >
-                  <canvas ref={qrCanvasRef} />
-                </ResultCard>
-              );
-            })()}
-          </>
-        )}
+              {/* CARD 2: Permanently Visible White QR Preview Card (Standby or Decoded) */}
+              <ResultCard
+                value={isStandby ? 'Ready to scan or enter a value' : activeVal}
+                labelTitle={isStandby ? 'SCANNER STANDBY' : getLabelTitleForCategory(analysis.category)}
+                heading="THOR CREATIONS WMS"
+                isDefaultPreview={isStandby}
+              >
+                <QrLabelCanvas
+                  payload={isStandby ? '' : activeVal}
+                  ecLevel={ecLevel}
+                  onVerify={handleQrVerified}
+                />
+              </ResultCard>
+            </>
+          );
+        })()}
 
         {activeTab === 'barcode' && (
           <>
@@ -502,7 +563,11 @@ export const SidePanel: React.FC = () => {
             </div>
 
             {!barcodeError && barcodeInput.trim() && (
-              <ResultCard value={barcodeInput.trim()} type={symbology}>
+              <ResultCard
+                value={barcodeInput.trim()}
+                labelTitle={symbology}
+                heading="THOR CREATIONS WMS"
+              >
                 <canvas ref={barcodeCanvasRef} style={{ maxWidth: '100%' }} />
               </ResultCard>
             )}

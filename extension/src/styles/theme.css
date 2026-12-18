@@ -290,33 +290,69 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   border-color: var(--border-metallic);
 }
 
-/* QR / Barcode Preview Card */
+/* QR / Barcode Preview Card — Unified THOR CREATIONS WMS Label Composition */
 .qr-preview {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 14px;
+  text-align: center;
+  padding: 14px 16px 15px;
   background: #ffffff;
-  color: #07080b;
+  color: #000000;
+  border: 2px solid #000000;
   border-radius: var(--radius-md);
-  gap: 6px;
+  gap: 0;
 }
 
-.qr-preview-header {
-  font-size: 10px;
-  font-weight: 700;
+.qr-preview-heading {
+  font-size: 12.5px;
+  font-weight: 900;
   letter-spacing: 0.08em;
-  color: #475569;
+  color: #000000;
   text-transform: uppercase;
+  line-height: 1.2;
+}
+
+.qr-preview-divider {
+  width: 100%;
+  height: 1.5px;
+  background: #000000;
+  margin: 8px 0 12px;
+}
+
+.qr-preview-media {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+}
+
+.qr-preview-media canvas {
+  display: block;
+  margin: 0 auto;
+  max-width: 100%;
+  image-rendering: pixelated;
+}
+
+.qr-preview-title {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  color: #000000;
+  text-transform: uppercase;
+  margin-top: 10px;
+  line-height: 1.2;
 }
 
 .qr-preview-value {
   font-family: 'JetBrains Mono', ui-monospace, monospace;
-  font-size: 12px;
-  font-weight: 700;
-  color: #090a0f;
-  word-break: break-all;
+  font-size: 14px;
+  font-weight: 800;
+  color: #000000;
+  word-break: break-word;
   text-align: center;
+  margin-top: 4px;
+  line-height: 1.25;
 }
 
 /* Scanner */
@@ -533,7 +569,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 
 .scanner-open-btn {
   width: 100%;
-  height: 38px;
+  height: 40px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -541,11 +577,11 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   border-radius: var(--radius-sm);
   background: var(--accent-gold);
   color: #07080b;
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 800;
-  letter-spacing: 0.07em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  border: 1px solid rgba(223, 194, 126, 0.4);
+  border: 1px solid rgba(223, 194, 126, 0.45);
   cursor: pointer;
   transition: background-color var(--transition), transform var(--transition), box-shadow var(--transition);
 }
@@ -568,40 +604,103 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .scanner-input-group {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 
 .scanner-input-heading {
   font-size: 10px;
   font-weight: 700;
-  letter-spacing: 0.07em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--text-secondary);
+  text-align: center;
+}
+
+.scanner-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.scanner-hero-input {
+  width: 100%;
+  min-height: 52px;
+  padding: 10px 38px;
+  background: #090c14;
+  border: 1px solid rgba(212, 180, 106, 0.26);
+  border-radius: var(--radius-md);
+  color: var(--text-primary);
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-align: center;
+  line-height: 1.25;
+  transition: border-color var(--transition), box-shadow var(--transition);
+}
+
+.scanner-hero-input::placeholder {
+  font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--text-muted);
+}
+
+.scanner-hero-input:focus {
+  outline: none;
+  border-color: var(--accent-gold);
+  box-shadow: 0 0 0 2px rgba(212, 180, 106, 0.2);
+}
+
+.scanner-clear-btn {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 26px;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: background-color var(--transition), color var(--transition);
+}
+
+.scanner-clear-btn:hover {
+  background: rgba(212, 180, 106, 0.18);
+  color: var(--text-primary);
 }
 
 .scanner-wait-bar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 6px 9px;
+  justify-content: center;
+  gap: 7px;
+  padding: 7px 10px;
   border-radius: var(--radius-sm);
-  background: rgba(255, 255, 255, 0.02);
+  background: rgba(255, 255, 255, 0.025);
   border: 1px solid var(--border-subtle);
-  font-size: 10px;
+  font-size: 10.5px;
   font-weight: 700;
   letter-spacing: 0.06em;
   color: var(--text-muted);
+  text-align: center;
 }
 
 .scanner-wait-bar.is-error {
   color: #f87171;
   border-color: rgba(220, 82, 82, 0.35);
-  background: rgba(220, 82, 82, 0.08);
+  background: rgba(220, 82, 82, 0.1);
 }
 
 .scanner-wait-bar.is-valid {
   color: #34d399;
-  border-color: rgba(34, 160, 107, 0.3);
-  background: rgba(34, 160, 107, 0.08);
+  border-color: rgba(34, 160, 107, 0.38);
+  background: rgba(34, 160, 107, 0.12);
 }

@@ -1,4 +1,4 @@
-import{r as kn,p as Zt,j as In,T as cl}from"./sidepanel-BBANihjo.js";/**
+import{r as kn,p as Zt,j as In,T as cl}from"./sidepanel-CeeRXoPD.js";/**
  * @license
  * Copyright 2010-2026 Three.js Authors
  * SPDX-License-Identifier: MIT
